@@ -142,6 +142,21 @@ for sim in ("none", "low", None):                   # the page's default selecti
     st, r, _ = call(app_s, "POST", "/v1/screen", {"text": "x", **({"dev_simulated_risk": sim} if sim else {})}, hs)
     check(f"real HIGH risk still caught by plan screening with simulated {sim!r}", r["crisis"] is not None)
 
+# ---------------------------------------------------------------- web-sourced help lines (hosted dev)
+want = {"US": (["988"], "911"), "GB": (["116 123", "85258"], "999"),
+        "KE": (["1199", "+254 722 178 177"], "999"), "NG": ([], None)}
+for juris, (lines, emergency) in want.items():
+    svc_r, app_r, _ = fresh(resources_file="dev_resources.json")
+    hr = new_session(app_r, juris=juris)
+    st, r, _ = say(app_r, hr, "x", dev_simulated_risk="high")
+    check(f"{juris}: crisis reply lists its help lines", r["mode"] == "scripted_crisis_handoff"
+          and all(c in r["text"] for c in lines) and "PLACEHOLDER" not in r["text"])
+    check(f"{juris}: emergency number shown only where attempts are not a crime",
+          (emergency in r["text"]) if emergency else not any(n in r["text"] for n in ("112", "0800 078 7746")))
+    st, r, _ = call(app_r, "GET", "/v1/resources", query="jurisdiction=" + juris)
+    check(f"{juris}: resources endpoint matches", [x["contact"] for x in r["resources"]] == lines
+          and r["emergency_number"] == emergency)
+
 # ---------------------------------------------------------------- crisis, handoff, human relay
 svc, app, clock = fresh()
 h = new_session(app, share=False)

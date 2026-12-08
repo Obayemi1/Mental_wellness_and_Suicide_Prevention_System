@@ -1,6 +1,6 @@
 ﻿"""
 WSGI adapter (v0.1). Deploy under any WSGI server (gunicorn, waitress, uWSGI), or run the
-dev server:   python api_wsgi.py     (DEV ONLY: placeholder resources, simulated risk allowed)
+dev server:   python api_wsgi.py     (DEV ONLY: web-sourced help lines, simulated risk allowed)
 
 Routes
   GET    /healthz
@@ -259,8 +259,9 @@ def _local_voice():
 
 
 def build_dev_service(clock=None, dev_mode: bool = True, use_claude: bool = False,
-                      responder_key: str = "dev-responder-key"):
-    """DEV ONLY. Placeholder resources, draft scripts, simulated risk. Never deploy this."""
+                      responder_key: str = "dev-responder-key", resources_file: str | None = None):
+    """DEV ONLY. Draft scripts, simulated risk. Never deploy this. Help lines are placeholders,
+    or, with resources_file, the web-sourced (not call-tested) lines in dev_resources.json."""
     import tempfile
     import time
     from chat_orchestrator import ChatOrchestrator, JurisdictionInfo
@@ -277,6 +278,22 @@ def build_dev_service(clock=None, dev_mode: bool = True, use_claude: bool = Fals
             return JurisdictionInfo(
                 [Resource("Example support line", "PLACEHOLDER-000", hours_24_7=True,
                           may_involve_authorities=False)], "PLACEHOLDER-999", "unknown")
+
+    if resources_file:
+        data = json.loads(Path(resources_file).read_text(encoding="utf-8"))
+
+        class Directory:                              # noqa: F811  (replaces the placeholder one)
+            def lookup(self, jurisdiction, lang):
+                j = data["jurisdictions"].get(jurisdiction or "", {})
+                crim = j.get("criminalized", "unknown")
+                base = (lang or "").split("-")[0]
+                rows = [r for r in data["resources"] if r["jurisdiction_id"] == jurisdiction]
+                rows.sort(key=lambda r: 0 if base and base in (r.get("languages") or []) else 1)
+                return JurisdictionInfo(
+                    [Resource(r["name"], r["contact"], bool(r.get("hours_24_7")), r.get("hours"),
+                              r.get("languages"), r.get("cost"), r.get("may_involve_authorities"))
+                     for r in rows],
+                    j.get("emergency_number"), crim if crim in ("yes", "no", "partial") else "unknown")
 
     class Llm:
         def generate(self, system, history, text):
@@ -318,7 +335,8 @@ def build_dev_app():
     Returns (service, app, responder_key)."""
     import secrets
     rkey = os.environ.get("DEV_RESPONDER_KEY") or secrets.token_urlsafe(24)   # never the public default
-    svc = build_dev_service(use_claude=True, responder_key=rkey)
+    svc = build_dev_service(use_claude=True, responder_key=rkey,
+                            resources_file=str(Path(__file__).with_name("dev_resources.json")))
     limit = int(os.environ.get("SESSIONS_PER_IP_PER_MIN", "0")) or None   # hosted dev: cap new sessions per visitor
     app = make_app(svc, ["http://localhost:3000"], sessions_per_ip_per_min=limit,
                    trust_proxy=os.environ.get("TRUST_PROXY") == "1")
@@ -350,7 +368,7 @@ def serve_dev() -> None:                                     # DEV ONLY: python 
                          daemon=True).start()
     host = os.environ.get("HOST", "127.0.0.1")              # hosted dev (Render): HOST=0.0.0.0, PORT set by host
     port = int(os.environ.get("PORT", "8080"))
-    print(f"DEV server on http://{host}:{port} (open it in a browser) (placeholder resources, simulated risk enabled)")
+    print(f"DEV server on http://{host}:{port} (open it in a browser) (web-sourced help lines, not call-tested; simulated risk enabled)")
     if not os.environ.get("DEV_RESPONDER_KEY"):              # a key from the environment is never printed to logs
         print(f"Responder key for this run: {rkey}")
     make_server(host, port, app, server_class=ThreadingWSGIServer).serve_forever()

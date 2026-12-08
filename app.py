@@ -3,7 +3,7 @@ Entry point for Hugging Face Spaces (Gradio SDK). DEV build, for testers only.
 
 The Space is used only as a host: this does not build a Gradio interface. It runs the
 app's own server (app.html, the API and the responder console, unchanged) on the port
-Spaces serves, 7860. Placeholder crisis resources, draft scripts, simulated risk enabled.
+Spaces serves, 7860. Web-sourced (not call-tested) help lines, draft scripts, simulated risk enabled.
 
 Secrets, set in the Space's Settings -> Variables and secrets:
   ANTHROPIC_API_KEY    Claude replies (without it the server gives a canned dev reply)
