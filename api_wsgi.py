@@ -312,10 +312,22 @@ def build_dev_service(clock=None, dev_mode: bool = True, use_claude: bool = Fals
     return svc
 
 
-def serve_dev() -> None:                                     # DEV ONLY: python api_wsgi.py, or app.py on Spaces
-    """Run the DEV server until stopped. Settings from the environment: HOST (default 127.0.0.1),
-    PORT (8080), DEV_RESPONDER_KEY, SESSIONS_PER_IP_PER_MIN (0 = no limit), TRUST_PROXY ("1")."""
+def build_dev_app():
+    """DEV ONLY. The dev service and its WSGI app, configured from the environment:
+    DEV_RESPONDER_KEY, SESSIONS_PER_IP_PER_MIN (0 = no limit), TRUST_PROXY ("1").
+    Returns (service, app, responder_key)."""
     import secrets
+    rkey = os.environ.get("DEV_RESPONDER_KEY") or secrets.token_urlsafe(24)   # never the public default
+    svc = build_dev_service(use_claude=True, responder_key=rkey)
+    limit = int(os.environ.get("SESSIONS_PER_IP_PER_MIN", "0")) or None   # hosted dev: cap new sessions per visitor
+    app = make_app(svc, ["http://localhost:3000"], sessions_per_ip_per_min=limit,
+                   trust_proxy=os.environ.get("TRUST_PROXY") == "1")
+    return svc, app, rkey
+
+
+def serve_dev() -> None:                                     # DEV ONLY: python api_wsgi.py, or app.py on Spaces
+    """Run the DEV server until stopped. HOST (default 127.0.0.1) and PORT (8080) from the
+    environment, plus the settings build_dev_app reads."""
     import threading
     import time
     from socketserver import ThreadingMixIn
@@ -325,8 +337,7 @@ def serve_dev() -> None:                                     # DEV ONLY: python 
         daemon_threads = True
 
     logging.basicConfig(level=logging.INFO)
-    rkey = os.environ.get("DEV_RESPONDER_KEY") or secrets.token_urlsafe(24)   # never the public default
-    svc = build_dev_service(use_claude=True, responder_key=rkey)
+    svc, app, rkey = build_dev_app()
 
     def loop():
         while True:
@@ -342,10 +353,7 @@ def serve_dev() -> None:                                     # DEV ONLY: python 
     print(f"DEV server on http://{host}:{port} (open it in a browser) (placeholder resources, simulated risk enabled)")
     if not os.environ.get("DEV_RESPONDER_KEY"):              # a key from the environment is never printed to logs
         print(f"Responder key for this run: {rkey}")
-    limit = int(os.environ.get("SESSIONS_PER_IP_PER_MIN", "0")) or None   # hosted dev: cap new sessions per visitor
-    make_server(host, port, make_app(svc, ["http://localhost:3000"], sessions_per_ip_per_min=limit,
-                                     trust_proxy=os.environ.get("TRUST_PROXY") == "1"),
-                server_class=ThreadingWSGIServer).serve_forever()
+    make_server(host, port, app, server_class=ThreadingWSGIServer).serve_forever()
 
 
 if __name__ == "__main__":
