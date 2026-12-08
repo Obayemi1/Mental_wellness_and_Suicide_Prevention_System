@@ -1,0 +1,9 @@
+{
+  "_how_to": "Written and reviewed by clinicians who are native speakers of the language. These rules catch risk even if the AI classifier fails, so they matter most. Each regex is case-insensitive. floor = the lowest risk level a match can produce: MODERATE, HIGH or IMMINENT. Fill in reviewed_by (names) and reviewed_at (YYYY-MM-DD); the app ignores this file until reviewed_by is filled in. Save one file per language in RISK_LEXICON_DIR, e.g. en.json.",
+  "lang": "en",
+  "reviewed_by": [],
+  "reviewed_at": "",
+  "rules": [
+    {"id": "en-001", "regex": "WRITE THE PATTERN HERE", "floor": "HIGH"}
+  ]
+}

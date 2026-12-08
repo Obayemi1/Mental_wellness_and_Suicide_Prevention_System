@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Responder console</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --fg:#1d232b; --muted:#5d6773; --line:#dde2e8; --accent:#2f6f5e;
+          --high:#b3261e; --mod:#8a5a00; --ok:#2f6f5e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14181d; --card:#1c2229; --fg:#e7ebef; --muted:#9aa5b1; --line:#2e3741; --accent:#6fbfa6;
+            --high:#ff8a80; --mod:#f2c46b; --ok:#6fbfa6; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+           padding:12px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+  h1 { font-size:1.1rem; margin:0; }
+  h2 { font-size:1rem; margin:0 0 8px; }
+  main { display:grid; grid-template-columns:minmax(260px, 340px) 1fr; gap:16px; padding:16px 20px; max-width:1200px; margin:0 auto; }
+  @media (max-width: 760px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:16px; }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  button { min-height:40px; padding:6px 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { border-color:var(--high); color:var(--high); }
+  button:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { width:100%; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+  .muted { color:var(--muted); font-size:.9rem; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .item { border:1px solid var(--line); border-radius:10px; padding:10px; margin-top:8px; cursor:pointer; }
+  .item.sel { outline:2px solid var(--accent); }
+  .lvl { font-weight:700; }
+  .lvl.IMMINENT, .lvl.HIGH { color:var(--high); }
+  .lvl.MODERATE { color:var(--mod); }
+  .thread { max-height:50vh; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:4px; }
+  .msg { max-width:80%; padding:8px 12px; border-radius:12px; white-space:pre-wrap; word-wrap:break-word; }
+  .msg.user { align-self:flex-start; background:var(--bg); border:1px solid var(--line); }
+  .msg.responder { align-self:flex-end; background:var(--accent); color:#fff; }
+  .msg.ai { align-self:flex-start; background:transparent; border:1px dashed var(--line); color:var(--muted); }
+  .banner { padding:10px 12px; border-radius:10px; border:1px solid var(--high); color:var(--high); margin-bottom:12px; }
+  details summary { cursor:pointer; color:var(--muted); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Responder console</h1>
+  <div id="me" hidden>
+    <span class="muted">Status:</span> <strong id="status">–</strong>
+    <button id="goAvail">Go available</button>
+    <button id="goOff">Go offline</button>
+    <button id="signOut" class="quiet">Sign out</button>
+  </div>
+</header>
+
+<section id="login" class="card" style="max-width:420px;margin:40px auto">
+  <h2>Sign in</h2>
+  <p class="muted">Use the responder key your organization gave you. It is kept only in this tab and is forgotten when you close it.</p>
+  <label for="key" class="muted">Responder key</label>
+  <input id="key" type="password" autocomplete="off">
+  <p id="loginErr" class="muted" style="color:var(--high)" hidden>That key wasn’t accepted.</p>
+  <div class="row"><button id="signIn" class="primary">Sign in</button></div>
+</section>
+
+<main id="console" hidden>
+  <div>
+    <div id="debrief" class="banner" hidden>A debrief is due after your last case. Please speak with your supervisor before taking more high-risk cases.</div>
+    <div class="card">
+      <h2>Offers and queue</h2>
+      <p class="muted" id="shift"></p>
+      <div id="queue"><p class="muted">Nothing waiting.</p></div>
+    </div>
+    <div class="card">
+      <h2>My active conversations</h2>
+      <div id="active"><p class="muted">None.</p></div>
+    </div>
+  </div>
+  <div>
+    <div class="card" id="caseCard">
+      <p class="muted" id="noCase">Select a case to see it here.</p>
+      <div id="caseView" hidden>
+        <h2 id="caseTitle"></h2>
+        <p class="muted" id="caseMeta"></p>
+        <div class="row" id="offerBtns" hidden>
+          <button id="accept" class="primary">Accept and join</button>
+          <button id="decline">Decline</button>
+        </div>
+        <details id="histWrap" style="margin:10px 0" hidden>
+          <summary>Earlier chat with the AI companion (shared with the person’s consent)</summary>
+          <div id="history" class="thread" style="margin-top:8px"></div>
+        </details>
+        <p class="muted" id="noHist" hidden>The person did not agree to share their earlier chat. Ask them gently what’s going on.</p>
+        <div id="thread" class="thread" aria-live="polite"></div>
+        <div id="replyBox" hidden>
+          <textarea id="reply" rows="3" aria-label="Message to the person" style="margin-top:10px"></textarea>
+          <div class="row">
+            <button id="send" class="primary">Send</button>
+          </div>
+          <details style="margin-top:14px">
+            <summary>End the conversation</summary>
+            <label for="outcome" class="muted">Outcome</label>
+            <select id="outcome">
+              <option value="connected_to_local_support">Connected to local support</option>
+              <option value="safety_plan_made">Made a safety plan together</option>
+              <option value="person_feels_safer">Person feels safer for now</option>
+              <option value="person_left">Person left the conversation</option>
+              <option value="other">Other</option>
+            </select>
+            <div class="row"><button id="close">Close case</button></div>
+          </details>
+          <details style="margin-top:10px">
+            <summary>Request emergency help</summary>
+            <p class="muted">Only where your organization’s protocol and the law in the person’s country allow it. The request is logged and checked against the legal profile for that country.</p>
+            <label for="reason" class="muted">Reason (required)</label>
+            <textarea id="reason" rows="2"></textarea>
+            <div class="row"><button id="dispatch" class="danger">Request emergency help</button></div>
+            <p id="dispatchMsg" class="muted"></p>
+          </details>
+        </div>
+        <p id="caseErr" class="muted" style="color:var(--high)"></p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const mins = s => s < 60 ? `${s}s` : `${Math.floor(s / 60)} min`;
+let KEY = sessionStorage.getItem("rkey") || "", SEL = null, TIMER = null, LAST_OFFERS = new Set(), BUSY = false;
+
+async function api(method, path, body) {
+  const r = await fetch(path, {method, headers: {"Content-Type": "application/json", "X-Responder-Key": KEY},
+                               body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { signOut(); throw new Error("unauthorized"); }
+  if (!r.ok) { const e = new Error((j.error && (j.error.detail || j.error.code)) || r.status); e.status = r.status; throw e; }
+  return j;
+}
+
+async function signIn() {
+  KEY = $("#key").value.trim(); $("#loginErr").hidden = true;
+  try { await api("GET", "/v1/responder/queue"); }
+  catch (e) { $("#loginErr").hidden = false; return; }
+  sessionStorage.setItem("rkey", KEY); $("#key").value = "";
+  $("#login").hidden = true; $("#console").hidden = $("#me").hidden = false;
+  refresh(); TIMER = setInterval(refresh, 3000);
+}
+function signOut() {
+  KEY = ""; sessionStorage.removeItem("rkey"); clearInterval(TIMER); SEL = null;
+  $("#login").hidden = false; $("#console").hidden = $("#me").hidden = true;
+}
+
+async function refresh() {
+  if (BUSY || document.hidden && !SEL) return;
+  BUSY = true;
+  try {
+    const q = await api("GET", "/v1/responder/queue");
+    $("#status").textContent = {break: "on a rest break (required after a high-risk case)", busy: "in a conversation"}[q.status] || q.status;
+    $("#goAvail").disabled = q.status !== "offline"; $("#goOff").disabled = q.status !== "available";
+    $("#debrief").hidden = !q.debrief_due;
+    $("#shift").textContent = `High-risk cases this shift: ${q.high_cases_this_shift}`;
+    const offers = new Set(q.queue.filter(c => c.status === "offered").map(c => c.case));
+    if ([...offers].some(c => !LAST_OFFERS.has(c))) alertNew();
+    LAST_OFFERS = offers;
+    $("#queue").innerHTML = q.queue.length ? q.queue.map(c => `
+      <div class="item ${SEL === c.case ? "sel" : ""}" data-case="${esc(c.case)}">
+        <span class="lvl ${esc(c.level)}">${esc(c.level)}</span> · ${esc(c.lang)} · waiting ${mins(c.waiting_s)}
+        <div class="muted">${c.status === "offered" ? "Offered to you" : "In the queue"}${c.supervisor_paged ? " · supervisor paged" : ""}</div>
+      </div>`).join("") : `<p class="muted">Nothing waiting.</p>`;
+    $("#active").innerHTML = q.active.length ? q.active.map(c => `
+      <div class="item ${SEL === c.case ? "sel" : ""}" data-case="${esc(c.case)}">Case ${esc(c.case)}</div>`).join("")
+      : `<p class="muted">None.</p>`;
+    document.querySelectorAll("[data-case]").forEach(el => el.onclick = () => { SEL = el.dataset.case; refresh(); });
+    if (SEL) await loadCase();
+  } catch (e) {} finally { BUSY = false; }
+}
+
+function alertNew() {
+  let n = 0; const t = document.title;
+  const iv = setInterval(() => { document.title = n++ % 2 ? t : "● New case offered"; if (n > 10) { clearInterval(iv); document.title = t; } }, 700);
+}
+
+async function loadCase() {
+  let c;
+  try { c = await api("GET", `/v1/responder/cases/${encodeURIComponent(SEL)}`); }
+  catch (e) { if (e.status === 404 || e.status === 403) { SEL = null; $("#caseView").hidden = true; $("#noCase").hidden = false; } return; }
+  $("#noCase").hidden = true; $("#caseView").hidden = false;
+  $("#caseTitle").innerHTML = `Case ${esc(SEL)} · <span class="lvl ${esc(c.risk_level)}">${esc(c.risk_level)}</span>`;
+  $("#caseMeta").textContent = `Language: ${c.language} · Status: ${c.status} · Reasons: ${(c.reason_codes || []).join(", ") || "–"}`;
+  $("#offerBtns").hidden = c.status !== "offered";
+  $("#replyBox").hidden = c.status !== "active";
+  $("#histWrap").hidden = !c.history.length; $("#noHist").hidden = !!c.history.length || c.status === "closed";
+  $("#history").innerHTML = c.history.map(h => `<div class="msg ${h.role === "user" ? "user" : "ai"}">${esc(h.text)}</div>`).join("");
+  const th = $("#thread"), atEnd = th.scrollTop + th.clientHeight >= th.scrollHeight - 20;
+  th.innerHTML = c.messages.map(m => `<div class="msg ${m.from === "responder" ? "responder" : "user"}">${esc(m.text)}</div>`).join("")
+    || (c.status === "active" ? `<p class="muted">You’re connected. The person has been told someone has joined.</p>` : "");
+  if (atEnd) th.scrollTop = th.scrollHeight;
+}
+
+async function act(path, body, okMsg) {
+  $("#caseErr").textContent = "";
+  try { const r = await api("POST", `/v1/responder/cases/${encodeURIComponent(SEL)}/${path}`, body || {}); if (okMsg) okMsg(r); await refresh(); return true; }
+  catch (e) { $("#caseErr").textContent = "Couldn’t do that: " + e.message; return false; }
+}
+
+$("#signIn").onclick = signIn;
+$("#key").addEventListener("keydown", e => { if (e.key === "Enter") signIn(); });
+$("#signOut").onclick = signOut;
+$("#goAvail").onclick = () => api("POST", "/v1/responder/status", {status: "available"}).then(refresh).catch(() => {});
+$("#goOff").onclick = () => api("POST", "/v1/responder/status", {status: "offline"}).then(refresh).catch(() => {});
+$("#accept").onclick = () => act("accept");
+$("#decline").onclick = () => { const s = SEL; act("decline").then(ok => { if (ok && SEL === s) SEL = null; }); };
+$("#send").onclick = async () => {
+  const t = $("#reply").value.trim(); if (!t) return;
+  $("#send").disabled = true;
+  if (await act("messages", {text: t})) $("#reply").value = "";
+  $("#send").disabled = false; $("#reply").focus();
+};
+$("#reply").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#send").click(); } });
+$("#close").onclick = () => { if (confirm("Close this case? The person will be told the conversation has ended.")) act("close", {outcome: $("#outcome").value}); };
+$("#dispatch").onclick = () => {
+  const reason = $("#reason").value.trim();
+  if (!reason) { $("#dispatchMsg").textContent = "Please give a reason."; return; }
+  act("dispatch", {reason}, r => { $("#dispatchMsg").textContent = r.detail; }).then(ok => { if (!ok) $("#dispatchMsg").textContent = $("#caseErr").textContent; });
+};
+
+if (KEY) { $("#key").value = KEY; signIn(); }
+</script>
+</body>
+</html>

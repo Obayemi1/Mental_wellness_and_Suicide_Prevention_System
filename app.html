@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calm</title>
+<style>
+:root{--bg:#f6f4ef;--fg:#1f2a2e;--muted:#5d6b70;--card:#fff;--line:#d9d5ca;--accent:#2f6f73;--accent-fg:#fff;--warn:#fff4d6;--help:#b3412f}
+@media (prefers-color-scheme:dark){:root{--bg:#161b1d;--fg:#e9efef;--muted:#9fb0b3;--card:#20282b;--line:#34413f;--accent:#5fb3b3;--accent-fg:#0d1517;--warn:#3a321a;--help:#e27a68}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:1.05rem/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+.app{max-width:46rem;margin:0 auto;padding:0 14px 24px;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:12px 0}
+.brand{font-weight:700;font-size:1.25rem;flex:1}
+button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:44px}
+button:hover{border-color:var(--accent)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+button.quiet{background:transparent;border-color:transparent;color:var(--muted)}
+button.help{background:var(--help);border-color:var(--help);color:#fff;font-weight:700}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.tabs{margin-left:auto;display:flex;gap:6px}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+textarea{flex:1;resize:vertical;min-height:44px}
+section{flex:1;display:flex;flex-direction:column}
+section[hidden],[hidden]{display:none!important}
+#log{flex:1;display:flex;flex-direction:column;gap:10px;padding:14px 0;min-height:40vh}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.msg p{margin:.3em 0}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.msg.script{border-left:5px solid var(--accent)}
+.who{display:block;font-size:.8rem;color:var(--muted);margin-bottom:2px}
+.msg.user .who{color:inherit}
+.note{background:var(--warn);border-radius:10px;padding:8px 12px;font-size:.92rem;margin:8px 0}
+.composer{display:flex;gap:8px;align-items:flex-end;margin:10px 0}
+.actions,.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.res{margin-top:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px}
+.res strong{display:block;margin-top:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.items{list-style:none;padding:0;margin:8px 0}
+.items li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+details{margin-top:8px;color:var(--muted)}
+details label{display:block;margin:8px 0}
+dialog{max-width:34rem;width:calc(100% - 28px);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+#mic{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:8px 10px}
+#mic[aria-pressed=true]{background:var(--help);border-color:var(--help);color:#fff}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <span class="brand" id="brand">Calm</span>
+  <button id="exit" class="quiet" title="Leave this page right away and clear it">Quick exit</button>
+  <button id="helpBtn" class="help">Get help now</button>
+</header>
+<div class="bar">
+  <label class="who" for="lang" style="margin:0">Language</label>
+  <select id="lang"></select>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabChat" aria-selected="true">Chat</button>
+    <button role="tab" id="tabPlan" aria-selected="false">My plan</button>
+  </div>
+</div>
+
+<section id="chat">
+  <div class="note" id="devNote" hidden><strong>Test build, not a support service.</strong> Support lines shown here are placeholders and the wording is not yet clinically approved. If you or someone you know is in danger, contact local emergency services or a person near you now.</div>
+  <div id="log" aria-live="polite"></div>
+  <div id="status" class="note" role="status" hidden></div>
+  <div class="composer">
+    <textarea id="box" rows="1" placeholder="Write here. You can stop any time." aria-label="Your message"></textarea>
+    <button id="mic" type="button" aria-pressed="false" aria-label="Talk instead of typing" title="Talk instead of typing" hidden><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button id="micCancel" type="button" hidden>Cancel</button>
+    <button id="send" class="primary">Send</button>
+  </div>
+  <p id="voiceNote" class="note" role="status" hidden></p>
+  <details>
+    <summary>Settings</summary>
+    <label>Your companion’s name <span class="who" style="display:inline">(kept on this device)</span><br>
+      <span class="composer" style="margin:4px 0 0"><input id="cname" maxlength="24" autocomplete="off" placeholder="Choose a name" style="flex:1;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:44px"><button id="cnameSave" type="button">Save</button></span>
+      <span id="cnameMsg" class="who" role="status"></span></label>
+    <label><input type="checkbox" id="discreet"> Show this app as “Notes”</label>
+    <div id="vcheckRow"><button id="vcheck" type="button">Voice check</button> <span class="who" style="display:inline">tests the microphone, speech recognition and the speaking voice</span>
+      <pre id="vout" role="status" style="white-space:pre-wrap;font:.85rem/1.4 ui-monospace,monospace;margin:8px 0 0" hidden></pre></div>
+    <label id="speakRow" hidden><input type="checkbox" id="speakReplies" checked> Read replies aloud when I talk</label>
+    <label><button id="wipe">Delete everything on this device and end my session</button></label>
+    <label id="devRisk" hidden>Dev only: simulated risk level for the next message
+      <select id="risk"><option value="none">None</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option></select>
+    </label>
+  </details>
+</section>
+<section id="plan" hidden></section>
+</div>
+
+<dialog id="help">
+  <h2 style="margin-top:0">Support options</h2>
+  <p>If you are in immediate danger, reach someone near you who can be with you right now.</p>
+  <div id="helpRes"></div>
+  <div class="row"><button id="helpClose" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="voiceInfo">
+  <h2 style="margin-top:0">Talking instead of typing</h2>
+  <p id="voiceInfoServer">Your voice is recorded for a few seconds and sent to this app’s server, which turns it into text and then deletes the audio. Nothing is kept, and no outside speech service is used. The text is then treated like anything you type.</p>
+  <p id="voiceInfoBrowser" hidden>Your browser turns your voice into text. In most browsers this happens on the browser maker’s servers, not on this device: Google in Chrome, Microsoft in Edge, Apple in Safari. They receive the audio. This app only receives the text.</p>
+  <p>Replies to what you say are read aloud, so people near you may hear them. Headphones help. You can turn this off in Settings, and “Quick exit” stops everything right away.</p>
+  <div class="row"><button id="voiceOk" class="primary">Use my voice</button><button id="voiceNo">Keep typing</button></div>
+</dialog>
+
+<dialog id="consent">
+  <h2 style="margin-top:0">Welcome</h2>
+  <p id="about" style="margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)">Made by <strong>Dplugg Global Interbiz Limited</strong> so anyone going through a hard time has somewhere kind to turn. Free and open source.</p>
+  <label class="who" for="lang0">Language</label>
+  <select id="lang0" style="width:100%;margin-bottom:10px"></select>
+  <div id="consentText"></div>
+  <label class="who" for="country" style="margin-top:10px">Country (optional: helps me show support that works where you are)</label>
+  <select id="country" style="width:100%"><option value="">Prefer not to say</option></select>
+  <label class="who" for="cname0" style="margin-top:10px">Give your companion a name (optional, kept on this device)</label>
+  <input id="cname0" maxlength="24" autocomplete="off" style="width:100%;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:44px">
+  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="share" style="margin-top:6px"> If I ask to talk to a person, they may see what I wrote to the companion before that.</label>
+  <p id="consentErr" class="note" style="margin-top:10px" hidden></p>
+  <div class="row"><button id="agree" class="primary" disabled>I agree and want to continue</button></div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const NAMES = {en: "English", sw: "Kiswahili", ha: "Hausa"};
+const TIER_TXT = {1: "full support", 2: "beta", 3: "help links only"};
+const LABEL = {script: "Support message (scripted)", fallback: "Support message (scripted)", llm: "Companion (AI)"};
+let TOKEN = null, SEQ = 0, DEV = false, TIERS = {en: 1, sw: 2, ha: 3}, LOCALE = "en", JUR = "", PLANC = null, RES = [], POLL = null;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const paras = t => t.split("\n\n").map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+const resLine = r => `- ${r.name}: ${r.contact}${r.hours_24_7 ? " (open 24/7)" : ""}`;
+const resCard = R => (R && R.length) ? `<div class="res">${R.map(r => `<strong>${esc(r.name)}</strong>${esc(r.contact)}${r.hours_24_7 ? "<br>Open 24/7" : ""}`).join("")}</div>` : "";
+
+async function api(method, path, body) {
+  const h = {"Content-Type": "application/json"}; if (TOKEN) h["X-Session-Token"] = TOKEN;
+  const r = await fetch(path, {method, headers: h, body: body ? JSON.stringify(body) : undefined});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw {status: r.status, err: j.error || {}};
+  return j;
+}
+
+/* ---------- the person's name for the companion: device only, sent with messages, cleared on wipe ---------- */
+let NAME = ""; try { NAME = localStorage.getItem("cname") || ""; } catch (e) {}
+const cleanName = v => { v = (v || "").trim(); return /^\p{L}[\p{L}'’-]*(?: [\p{L}'’-]+)?$/u.test(v) && v.length <= 24 ? v : ""; };
+function applyBrand() { $("#brand").textContent = document.title = $("#discreet").checked ? "Notes" : (NAME || "Calm"); }
+function setName(v) {
+  NAME = cleanName(v);
+  try { NAME ? localStorage.setItem("cname", NAME) : localStorage.removeItem("cname"); } catch (e) {}
+  $("#cname").value = $("#cname0").value = NAME; applyBrand(); return NAME;
+}
+
+/* ---------- language selects (tier labels come from the server once a session exists) ---------- */
+function labelTiers() {
+  const opts = Object.keys(NAMES).map(k => `<option value="${k}">${NAMES[k]}: ${TIER_TXT[TIERS[k] || 3]}</option>`).join("");
+  ["#lang", "#lang0"].forEach(id => { $(id).innerHTML = opts; $(id).value = LOCALE; });
+}
+
+/* ---------- chat ---------- */
+function add(kind, html, label) {
+  const d = document.createElement("div"); d.className = "msg " + kind;
+  d.innerHTML = (label ? `<span class="who">${label}</span>` : "") + html;
+  if (label && label.startsWith("Support")) d.classList.add("script");
+  $("#log").appendChild(d); d.scrollIntoView({block: "nearest"}); return d;
+}
+function setStatus(st) {
+  const el = $("#status");
+  el.hidden = !(st === "queued" || st === "offered" || st === "active");
+  el.textContent = st === "active" ? "A person is with you." : "Connecting you with a person…";
+}
+const ACT = {
+  start_plan: ["Start my plan", () => startPlan(), true],
+  not_now: ["Not now", () => PLANC && add("bot", paras(PLANC.scripts.plan_declined), LABEL.script)],
+  plan_resume: ["Resume my plan", () => resumePlan(), false]
+};
+function showReply(r) {
+  if (r.handoff) setStatus(r.handoff.status);
+  if (r.source === "human_relay") return;
+  if (r.mode === "scripted_crisis_handoff" && P.status === "active") { P.status = "paused"; savePlan(); }
+  const html = (r.text ? paras(r.text) : "") + (r.resources ? resCard(r.resources.resources) : "");
+  if (!html) return;
+  const d = add("bot", html, LABEL[r.source] || LABEL.llm);
+  if (r.text) speak(r.text);
+  if (r.text && VOICE_MODE && (TTS || CAPS.tts.length)) {                           // a tap is always allowed to play audio
+    const p = document.createElement("button"); p.type = "button"; p.className = "quiet"; p.textContent = "▶ Play reply";
+    p.onclick = () => speak(r.text, true); d.appendChild(p);
+  }
+  const acts = [...(r.ui_actions || [])];
+  if (r.mode === "scripted_crisis_handoff" && P.status === "paused") acts.push("plan_resume");
+  if (acts.length) {
+    const a = document.createElement("div"); a.className = "actions";
+    acts.forEach(k => { const spec = ACT[k]; if (!spec) return;
+      const b = document.createElement("button"); b.textContent = spec[0]; if (spec[2]) b.className = "primary";
+      b.onclick = () => { a.remove(); spec[1](); }; a.appendChild(b); });
+    d.appendChild(a);
+  }
+}
+function failure(e) {
+  if (e.status === 401) return expired();
+  const R = e.err && e.err.resources;
+  add("bot", `<p>Something went wrong on our side, and your message may not have been sent. Support options are still available here.</p>${R ? resCard(R.resources) : ""}`, "System");
+}
+function expired() { stopPoll(); stopVoice(); TOKEN = null; add("bot", "<p>This session has ended. Please start again.</p>", "System"); openConsent(); }
+
+async function send(viaVoice = false) {
+  const txt = $("#box").value.trim(); if (!txt || !TOKEN) return;
+  VOICE_MODE = viaVoice === true; if (!VOICE_MODE) stopSpeaking();   // replies are read aloud only after the person spoke
+  $("#box").value = ""; add("user", `<p>${esc(txt)}</p>`);
+  const body = {text: txt, locale: LOCALE, language: LOCALE};
+  if (NAME) body.companion_name = NAME;
+  if (DEV) body.dev_simulated_risk = $("#risk").value;
+  try { showReply(await api("POST", "/v1/messages", body)); } catch (e) { failure(e); }
+}
+
+function onEvent(e) {
+  if (e.type === "script") {
+    if (e.scenario === "handoff_connected") setStatus("active");
+    if (e.scenario === "handoff_closed") setStatus(null);
+    showReply({source: "script", text: e.text, resources: e.resources, ui_actions: []});
+  } else if (e.type === "human_message") { add("bot", paras(e.text), "Person"); speak(e.text); }
+}
+function startPoll() {
+  stopPoll(); let busy = false;                  // never stack requests: on a slow link they would delay everything else
+  POLL = setInterval(async () => {
+    if (busy || document.hidden) return;
+    busy = true;
+    try { const j = await api("GET", "/v1/events?after=" + SEQ); SEQ = j.seq; j.events.forEach(onEvent); }
+    catch (e) { if (e.status === 401) { stopPoll(); expired(); } }
+    finally { busy = false; }
+  }, 3000);
+}
+function stopPoll() { if (POLL) clearInterval(POLL); POLL = null; }
+
+/* ---------- voice (browser speech recognition + speech synthesis; text still goes through the same API) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const TTS = "speechSynthesis" in window ? window.speechSynthesis : null;
+const VOICE_LANG = {en: "en-US", sw: "sw-KE", ha: "ha-NG"};
+let REC = null, LISTENING = false, VOICE_OK = false, VOICE_MODE = false, HEARD = "";
+
+function voiceNote(msg) { const el = $("#voiceNote"); el.textContent = msg || ""; el.hidden = !msg; }
+let CAPS = {stt: false, tts: [], jurisdictions: []}, RECORDER = null, SRV_AUDIO = null;      // CAPS: what this server can do
+const CAN_RECORD = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+function stopSpeaking() {
+  if (TTS) TTS.cancel();
+  if (SRV_AUDIO) { const a = SRV_AUDIO; SRV_AUDIO = null; a.pause(); if (a.onended) a.onended(); }   // ends a queued server reply too
+  SPEAK_TOKEN++;
+}
+function stopVoice() {                       // leaves nothing listening or speaking
+  VOICE_MODE = false; HEARD = ""; stopSpeaking();
+  if (RECORDER) RECORDER.cancel();
+  if (REC) { try { REC.abort(); } catch (e) {} }
+  setListening(false); voiceNote("");
+}
+function setListening(on) {
+  LISTENING = on; const m = $("#mic");
+  m.setAttribute("aria-pressed", on); m.setAttribute("aria-label", on ? "Stop listening" : "Talk instead of typing");
+  m.title = m.getAttribute("aria-label");
+  $("#micCancel").hidden = !(on && RECORDER);
+  if (on) voiceNote("Listening… tap the microphone to cancel.");
+}
+// Neural voices (Edge "Natural", Apple "Enhanced/Premium") sound human; older desktop voices sound robotic.
+const NATURAL_VOICE = /natural|neural|premium|enhanced/i;
+function speechVoice(naturalOnly = false) {   // never read a reply in a voice for the wrong language
+  if (!TTS) return null;
+  const want = LOCALE.split("-")[0].toLowerCase();
+  const fits = TTS.getVoices().filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === want);
+  const natural = fits.find(v => NATURAL_VOICE.test(v.name));
+  if (naturalOnly) return natural || null;
+  return natural || fits.find(v => v.localService) || fits[0] || null;
+}
+let SPEAK_TOKEN = 0;
+function speak(text, forced = false) {      // forced = the person tapped "Play reply" (always allowed)
+  if (LISTENING || (!TTS && !CAPS.tts.length)) return;
+  if (!forced && (!VOICE_MODE || !$("#speakReplies").checked)) return;
+  const parts = text.replace(/^\[DRAFT[^\]]*\]\s*/, "").split(/\n{2,}/)
+    .map(s => s.replace(/^- /gm, "").replace(/[*_#`]/g, "").trim()).filter(Boolean);
+  // Best first: a natural voice in this browser, then the server's voice, then whatever the browser has.
+  if (!speechVoice(true) && CAPS.tts.includes(LOCALE.split("-")[0].toLowerCase())) { stopSpeaking(); return speakFromServer(parts); }
+  const v = speechVoice();
+  if (!v) {
+    return voiceNote(TTS && TTS.getVoices().length ? "Your device has no voice for this language, so replies stay on screen."
+                                                   : "Your browser has no speaking voices available, so replies stay on screen.");
+  }
+  const me = ++SPEAK_TOKEN; let started = false;
+  if (TTS.speaking || TTS.pending) TTS.cancel();
+  // Chrome can drop a speak() made in the same instant as cancel(), so start a moment later.
+  setTimeout(() => {
+    if (me !== SPEAK_TOKEN) return;
+    try { TTS.resume(); } catch (e) {}
+    parts.forEach((part, n) => {
+      const u = new SpeechSynthesisUtterance(part); u.voice = v; u.lang = v.lang;
+      u.onstart = () => { started = true; voiceNote(""); };
+      u.onerror = e => { if (e.error !== "canceled" && e.error !== "interrupted")
+        voiceNote(e.error === "not-allowed" ? "Your browser blocked speaking. Tap “Play reply” to hear it."
+                                            : "Couldn’t read that aloud (" + e.error + "). The reply is on screen."); };
+      TTS.speak(u);
+    });
+    setTimeout(() => { if (me === SPEAK_TOKEN && !started && !TTS.speaking)
+      voiceNote("Your browser didn’t start speaking. Tap “Play reply” on the message to hear it."); }, 2000);
+  }, 120);
+}
+/* Works in every browser that can record: the page records, the server turns it into text, the text is sent as usual. */
+async function recordAndTranscribe() {
+  stopSpeaking(); HEARD = "";
+  let stream;
+  voiceNote("Starting the microphone… if your browser asks, choose Allow.");
+  try {
+    const asking = navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+    let timedOut = false;
+    const t = setTimeout(() => { timedOut = true; voiceNote("Your browser hasn’t given me the microphone yet. Another app may be holding it (voice assistants, call apps), or a permission prompt is hidden. Close those and tap the microphone again."); }, 6000);
+    stream = await asking; clearTimeout(t);
+    if (timedOut) voiceNote("");
+  }
+  catch (e) { return voiceNote(e.name === "NotAllowedError" ? "The microphone is blocked. Click the lock icon next to the address, allow the microphone, then try again."
+                              : e.name === "NotFoundError" ? "No microphone was found." : "The microphone couldn’t start (" + e.name + ")."); }
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+  const mr = new MediaRecorder(stream, mime ? {mimeType: mime} : undefined), chunks = [];
+  const ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser(); an.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
+  const MAX_MS = 30000;                                                         // longer clips are slow to transcribe
+  let cancelled = false, heard = false, capped = false, lastLoud = Date.now(), floor = null, peak = 0, sm = 0, lastSecs = -1; const t0 = Date.now();
+  const level = () => { an.getByteTimeDomainData(buf); let s = 0; for (const x of buf) s += (x - 128) * (x - 128); return Math.sqrt(s / buf.length); };
+  let tick; const stopAll = () => { clearInterval(tick); try { if (mr.state !== "inactive") mr.stop(); } catch (e) {} };
+  tick = setInterval(() => {
+    const now = Date.now(); sm = sm * 0.7 + level() * 0.3;                      // smoothed loudness
+    floor = floor === null ? sm : Math.min(sm, floor + 0.05);                   // the room's noise level, adapts slowly upward
+    if (now - t0 < 500) return;                                                 // learn the room noise first
+    if (!heard && sm > Math.max(6, floor * 2.2)) { heard = true; lastLoud = now; }
+    if (heard) {
+      peak = Math.max(peak, sm);
+      if (sm > Math.max(floor * 1.5 + 2, peak * 0.22)) lastLoud = now;          // still speaking; steady background noise does not count
+    }
+    if (heard !== lastSecs) { lastSecs = heard; voiceNote(`${heard ? "Hearing you" : "Listening"}… pause when you’re done, or tap the microphone to finish.`); }
+    if (heard && now - lastLoud > 1400) stopAll();                              // a pause means finished
+    else if (!heard && now - t0 > 9000) { cancelled = true; stopAll(); voiceNote("I didn’t hear anything. Check your microphone, then tap it to try again, or type."); }
+    else if (now - t0 > MAX_MS) { capped = true; stopAll(); }
+  }, 100);
+  RECORDER = {finish: stopAll, cancel: () => { cancelled = true; stopAll(); voiceNote(""); }};
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); try { ctx.close(); } catch (e) {}
+    RECORDER = null; setListening(false);
+    if (cancelled) return;
+    if (!heard) return voiceNote("I didn’t hear anything. Tap the microphone to try again, or type.");
+    const secsRec = Math.round((Date.now() - t0) / 1000), tw = Date.now();
+    const waiting = setInterval(() => voiceNote("Turning your speech into text…" +
+      (Date.now() - tw > 12000 ? " This is taking longer than usual. You can keep typing." : "")), 500);
+    voiceNote("Turning your speech into text…");
+    const blob = new Blob(chunks, {type: mr.mimeType || mime || "audio/webm"});
+    const ctl = new AbortController(), giveUpTimer = setTimeout(() => ctl.abort(), 60000);
+    try {
+      const r = await fetch("/v1/transcribe?locale=" + encodeURIComponent(LOCALE), {method: "POST", signal: ctl.signal,
+        headers: {"X-Session-Token": TOKEN, "Content-Type": (blob.type || "audio/webm").split(";")[0]}, body: blob});
+      clearInterval(waiting); clearTimeout(giveUpTimer);
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) return expired();
+      if (!r.ok) return voiceNote(r.status === 429 ? "That was a lot at once. Wait a moment, then try again." : "Voice typing isn’t working right now. You can keep typing.");
+      if (!j.text) return voiceNote("I couldn’t make out any words. Tap the microphone to try again, or type.");
+      voiceNote(capped ? "That was a long one, so I used the first 30 seconds." : ""); $("#box").value = j.text; send(true);
+    } catch (e) {
+      clearInterval(waiting); clearTimeout(giveUpTimer);
+      voiceNote(e.name === "AbortError" ? "That took too long, so I stopped. You can try a shorter message, or type." : "Couldn’t reach the server. You can keep typing.");
+    }
+  };
+  mr.onerror = e => { cancelled = true; stopAll(); voiceNote("Recording failed (" + ((e.error && e.error.name) || "unknown") + "). You can keep typing."); };
+  try { mr.start(); } catch (e) { stream.getTracks().forEach(t => t.stop()); RECORDER = null; clearInterval(tick); return voiceNote("Recording couldn’t start (" + e.name + "). You can keep typing."); }
+  setListening(true); voiceNote("Listening… speak, then pause. Tap the microphone when you’re finished.");
+}
+
+async function speakFromServer(parts) {         // the server's natural voice, one paragraph at a time
+  const me = SPEAK_TOKEN;
+  const fetchWav = t => fetch("/v1/speak", {method: "POST", headers: {"Content-Type": "application/json", "X-Session-Token": TOKEN},
+                                            body: JSON.stringify({text: t, locale: LOCALE})})
+                        .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); });
+  try {
+    let next = fetchWav(parts[0]);
+    for (let i = 0; i < parts.length; i++) {
+      const blob = await next;
+      if (me !== SPEAK_TOKEN) return;                           // stopped, or a newer reply started
+      if (i + 1 < parts.length) next = fetchWav(parts[i + 1]);  // prepare the next paragraph while this one plays
+      const url = URL.createObjectURL(blob), a = new Audio(url); SRV_AUDIO = a;
+      await new Promise((done, fail) => { a.onended = done; a.onerror = () => fail(new Error("audio")); a.play().catch(fail); });
+      URL.revokeObjectURL(url);
+      if (me !== SPEAK_TOKEN) return;
+    }
+    SRV_AUDIO = null;
+  } catch (e) { voiceNote(e.name === "NotAllowedError" ? "Your browser blocked speaking. Tap “Play reply” to hear it." : "Couldn’t read that aloud. The reply is on screen."); }
+}
+
+async function startListening() {
+  if (!TOKEN) return;
+  if (!VOICE_OK) {                           // explain where the audio goes before the first use
+    VOICE_OK = await new Promise(res => {
+      const d = $("#voiceInfo"); const done = ok => { d.close(); res(ok); };
+      $("#voiceOk").onclick = () => done(true); $("#voiceNo").onclick = () => done(false);
+      d.addEventListener("cancel", () => res(false), {once: true}); d.showModal();
+    });
+    if (!VOICE_OK) return;
+  }
+  if (CAPS.stt && CAN_RECORD) return recordAndTranscribe();      // any browser; the audio stays on this app's server
+  stopSpeaking(); HEARD = "";
+  REC = new SR(); REC.lang = VOICE_LANG[LOCALE] || LOCALE; REC.interimResults = true; REC.continuous = false;
+  // Say what is actually happening, and give up with a reason instead of "Listening…" forever.
+  let gotAudio = false;
+  const giveUp = (ms, why) => setTimeout(() => { if (LISTENING && REC === me) { try { REC.abort(); } catch (e) {} HEARD = ""; $("#box").value = ""; setListening(false); voiceNote(why); } }, ms);
+  const me = REC;
+  const t1 = giveUp(6000, "Chrome isn’t getting any sound from your microphone. Check that no other app or tab is using it, that the right microphone is selected, and that the site is allowed to use it (lock icon by the address). Settings → Voice check can test each part.");
+  REC.onaudiostart = () => { gotAudio = true; clearTimeout(t1); setListening(true); voiceNote("Microphone is on. Go ahead and speak…"); };
+  REC.onspeechstart = () => voiceNote("Hearing you…");
+  giveUp(25000, "I didn’t get any words. Tap the microphone to try again, or type.");
+  REC.onresult = e => {
+    HEARD = Array.from(e.results).map(r => r[0].transcript).join(" ").trim();
+    $("#box").value = HEARD;
+  };
+  REC.onerror = e => {
+    const why = {"not-allowed": "The microphone is blocked. You can allow it in your browser’s site settings, or keep typing.",
+                 "service-not-allowed": "Your browser won’t let this page use speech recognition. You can keep typing.",
+                 "no-speech": "I didn’t hear anything. Tap the microphone to try again, or type.",
+                 "language-not-supported": "Your browser can’t listen in this language yet. You can keep typing.",
+                 "network": "Speech recognition needs an internet connection. You can keep typing.",
+                 "audio-capture": "No microphone was found. You can keep typing."}[e.error];
+    HEARD = ""; $("#box").value = ""; setListening(false); if (e.error !== "aborted") voiceNote(why || "Voice didn’t work this time. You can keep typing.");
+  };
+  REC.onend = () => {
+    const wasListening = LISTENING; setListening(false);
+    if (wasListening) { voiceNote(""); if (HEARD) send(true); }   // after an error, its message stays
+  };
+  try { REC.start(); setListening(true); } catch (e) { voiceNote("Voice didn’t start. You can keep typing."); }
+}
+function toggleMic() {
+  if (!window.isSecureContext) return voiceNote("The microphone only works on a secure (https) page.");
+  if (!(CAPS.stt && CAN_RECORD) && !SR) return voiceNote("This browser can’t record audio, so talking isn’t available here. You can keep typing, or try a recent Chrome, Edge, Firefox or Safari.");
+  if (RECORDER) return RECORDER.finish();                        // tap again = I'm finished, send it
+  if (LISTENING) { HEARD = ""; $("#box").value = ""; try { REC.abort(); } catch (e) {} setListening(false); voiceNote(""); }
+  else startListening();
+}
+/* ---------- voice check: shows which piece fails on this browser (nothing is sent anywhere) ---------- */
+async function voiceCheck() {
+  const out = $("#vout"), b = $("#vcheck"); out.hidden = false; b.disabled = true;
+  const lines = []; const say = t => { lines.push(t); out.textContent = lines.join("\n"); };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  stopVoice();
+  say(`Browser: ${navigator.userAgent.replace(/^Mozilla\/5.0 /, "").slice(0, 70)}`);
+  say(`Secure page (https): ${window.isSecureContext ? "yes" : "NO, the microphone needs https"}`);
+  say(`Can record audio: ${CAN_RECORD ? "yes" : "NO"}   |   server speech-to-text: ${CAPS.stt ? "yes" : "no"}   |   server voices: ${CAPS.tts.join(", ") || "none"}`);
+  say(`Browser's own speech recognition: ${SR ? "yes" : "no"}${CAPS.stt && CAN_RECORD ? " (not needed: the server transcribes)" : ""}`);
+  try { const p = await navigator.permissions.query({name: "microphone"}); say(`Microphone permission: ${p.state}${p.state === "denied" ? " (blocked: click the lock icon by the address and allow it)" : ""}`); }
+  catch (e) { say("Microphone permission: unknown"); }
+  // 1. Can the page hear any sound at all?
+  try {
+    say("Step 1/3: making some noise for 3 seconds (say something)…");
+    const st = await navigator.mediaDevices.getUserMedia({audio: true});
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser(), buf = new Uint8Array(an.fftSize);
+    ctx.createMediaStreamSource(st).connect(an); let peak = 0; const t0 = Date.now();
+    while (Date.now() - t0 < 3000) { an.getByteTimeDomainData(buf); for (const x of buf) peak = Math.max(peak, Math.abs(x - 128)); await wait(50); }
+    say(`  microphone: ${st.getAudioTracks()[0].label || "unnamed"} — ${peak > 8 ? "sound picked up (good)" : "NO SOUND picked up: wrong input device, muted, or the mic is blocked in Windows"}`);
+    st.getTracks().forEach(t => t.stop()); ctx.close();
+  } catch (e) { say(`  microphone failed: ${e.name} (${e.name === "NotAllowedError" ? "permission blocked" : e.name === "NotFoundError" ? "no microphone found" : e.message})`); }
+  // 2. Does speech recognition itself start, hear audio and return text?
+  if (CAPS.stt && CAN_RECORD) say("Step 2/3: skipped. This app turns your voice into text on its own server, so the browser's recognition isn't used. Step 1 passing means talking should work.");
+  else if (SR) {
+    say("Step 2/3: speech recognition, say a short sentence now (8 seconds)…");
+    await new Promise(done => {
+      const r = new SR(), seen = []; r.lang = VOICE_LANG[LOCALE] || LOCALE; r.interimResults = true;
+      const mark = n => e => { if (!seen.includes(n)) seen.push(n); if (n === "result") seen.text = e.results[0][0].transcript; if (n === "error") seen.err = e.error; };
+      ["start", "audiostart", "soundstart", "speechstart", "result", "nomatch", "error"].forEach(n => r["on" + n] = mark(n));
+      let finished = false; const end = () => { if (finished) return; finished = true; clearTimeout(tm);
+        say(`  events: ${seen.join(" → ") || "none"}${seen.err ? `\n  error: ${seen.err}` : ""}${seen.text ? `\n  heard: “${seen.text}”` : ""}`);
+        say(`  verdict: ${seen.text ? "recognition works" : seen.err === "network" ? "FAILS: Chrome could not reach Google's speech service (VPN, firewall or offline)" : seen.err === "not-allowed" ? "FAILS: permission blocked" : seen.includes("soundstart") ? "heard sound but no words came back" : seen.includes("audiostart") ? "listening, but no speech was detected" : "FAILS: never started listening"}`); done(); };
+      r.onend = end; const tm = setTimeout(() => { try { r.abort(); } catch (e) {} end(); }, 8000);
+      try { r.start(); } catch (e) { say("  could not start: " + e.message); end(); }
+    });
+  } else say("Step 2/3: skipped (no speech recognition here)");
+  // 3. Can the page speak?
+  if (TTS) {
+    const vs = TTS.getVoices(), v = speechVoice();
+    say(`Step 3/3: speaking voices: ${vs.length} installed, for ${LOCALE}: ${v ? v.name : "none"}`);
+    if (v) await new Promise(done => {
+      const u = new SpeechSynthesisUtterance("Voice test. Can you hear me?"), ev = [];
+      u.voice = v; u.lang = v.lang; u.onstart = () => ev.push("started"); u.onend = () => { ev.push("finished"); fin(); }; u.onerror = e => { ev.push("error: " + e.error); fin(); };
+      let ok = false; const fin = () => { if (ok) return; ok = true; say(`  speaking: ${ev.join(" → ") || "never started (blocked, or the voice is broken)"}${ev.includes("finished") ? "\n  if you heard nothing, check the volume and the output device" : ""}`); done(); };
+      TTS.cancel(); TTS.speak(u); setTimeout(fin, 6000);
+    });
+  } else say("Step 3/3: this browser cannot speak");
+  say("Done. Send me this text if something failed.");
+  b.disabled = false;
+}
+
+async function setupVoice() {
+  $("#vcheck").onclick = voiceCheck;
+  $("#mic").hidden = false;                  // always visible: if voice can't work here, tapping it says why
+  if (TTS) TTS.getVoices();
+  try { CAPS = await (await fetch("/v1/capabilities")).json(); } catch (e) {}
+  fillCountries();
+  const serverStt = CAPS.stt && CAN_RECORD;
+  $("#voiceInfoServer").hidden = !serverStt; $("#voiceInfoBrowser").hidden = serverStt;
+  $("#speakRow").hidden = !(TTS || CAPS.tts.length);
+  $("#mic").onclick = toggleMic; $("#micCancel").onclick = () => RECORDER && RECORDER.cancel();
+  addEventListener("pagehide", stopVoice);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopVoice(); });
+}
+
+/* ---------- data from the server ---------- */
+async function loadResources() {
+  try { RES = (await api("GET", `/v1/resources?${JUR ? "jurisdiction=" + JUR + "&" : ""}language=${LOCALE}`)).resources; } catch (e) { RES = []; }
+}
+async function loadPlan() {
+  try { PLANC = await api("GET", "/v1/plan-content?locale=" + LOCALE); } catch (e) { PLANC = null; }
+  if (!$("#plan").hidden) renderPlan();
+}
+
+/* ---------- safety plan: stored on this device; entries are screened by the server, never stored there ---------- */
+const KEYS = ["warning_signs", "coping", "distraction", "help_people", "professionals", "safe_environment", "reasons"];
+let P = {status: "idle", i: 0, items: KEYS.map(() => []), msg: ""};
+/* The plan is encrypted (AES-GCM) before it is stored. The key is created by this browser as
+   non-extractable and kept in IndexedDB: page code can use it but nobody can read it out, so the
+   stored plan is unreadable if the browser's files are copied. "Delete everything on this device" removes both.
+   If this browser can't do that, the plan is kept in memory only and is never stored unencrypted. */
+const Vault = (() => {
+  let keyP = null, chain = Promise.resolve();
+  const ok = !!(window.crypto && crypto.subtle && window.indexedDB && window.isSecureContext);
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    const o = indexedDB.open("plan-vault", 1);
+    o.onupgradeneeded = () => o.result.createObjectStore("k");
+    o.onerror = () => rej(o.error);
+    o.onsuccess = () => { const t = o.result.transaction("k", mode), q = fn(t.objectStore("k"));
+      t.oncomplete = () => { o.result.close(); res(q.result); }; t.onerror = () => rej(t.error); };
+  });
+  const key = () => keyP || (keyP = (async () => {
+    let k = await idb("readonly", s => s.get("plan"));
+    if (!k) { k = await crypto.subtle.generateKey({name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+              await idb("readwrite", s => s.put(k, "plan")); }
+    return k;
+  })());
+  const b64 = u => btoa(String.fromCharCode(...u)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function save(obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, await key(), new TextEncoder().encode(JSON.stringify(obj))));
+    localStorage.setItem("plan_enc", b64(iv) + "." + b64(ct));
+  }
+  async function load() {
+    const v = localStorage.getItem("plan_enc"); if (!v) return null;
+    const [iv, ct] = v.split(".").map(unb64);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv}, await key(), ct)));
+  }
+  function wipe() { keyP = null; try { indexedDB.deleteDatabase("plan-vault"); } catch (e) {} }
+  return {ok, load, wipe, save: obj => (chain = chain.then(() => save(obj)).catch(() => {}))};
+})();
+async function loadPlanLocal() {
+  const legacy = (() => { try { return localStorage.getItem("plan"); } catch (e) { return null; } })();
+  try { localStorage.removeItem("plan"); } catch (e) {}      // older versions stored it unencrypted
+  if (!Vault.ok) return;
+  try { const v = await Vault.load(); if (v) P = v; else if (legacy) { P = JSON.parse(legacy); await Vault.save(P); } }
+  catch (e) {}                                                // unreadable (key gone): start a fresh plan
+}
+const savePlan = () => { if (Vault.ok) Vault.save(JSON.parse(JSON.stringify(P))); };
+const fr = k => (PLANC && PLANC.fragments[k]) || "";
+function promptFor(k) {
+  const S = PLANC.scripts;
+  if (k === "professionals") return RES.length ? S.plan_step_professionals.replace("{resources_block}", RES.map(resLine).join("\n")) : S["plan_step_professionals.no_resources"];
+  return S["plan_step_" + k];
+}
+function summaryHTML() {
+  return KEYS.map((k, n) => {
+    const items = (k === "professionals" ? RES.map(resLine) : []).concat(P.items[n]);
+    if (k === "reasons" && !items.length) return "";
+    return `<h3 style="margin:1em 0 .2em;font-size:1rem">${esc(fr("plan_heading_" + k))}</h3><ul>${items.map(x => `<li>${esc(x.replace(/^- /, ""))}</li>`).join("") || `<li style="color:var(--muted)">${esc(fr("plan_empty"))}</li>`}</ul>`;
+  }).join("");
+}
+function startPlan() { if (P.status !== "paused") P = {status: "active", i: 0, items: KEYS.map(() => []), msg: ""}; else P.status = "active"; savePlan(); show("plan"); }
+function resumePlan() { P.status = "active"; savePlan(); show("plan"); }
+
+function renderPlan() {
+  const el = $("#plan");
+  if (!PLANC) { el.innerHTML = `<div class="card"><h2>Your safety plan</h2><p>The safety plan isn’t available in this language yet. Support options are always available under “Get help now”.</p></div>`; return; }
+  const S = PLANC.scripts; let h = "";
+  if (P.status === "idle") h = `<div class="card"><h2>Your safety plan</h2>${paras(S.plan_intro)}<div class="row"><button class="primary" id="pStart">Start my plan</button></div></div>`;
+  else if (P.status === "paused") h = `<div class="card"><h2>Plan paused</h2>${paras(S.plan_paused)}<div class="row"><button class="primary" id="pStart">Continue where I left off</button></div></div>`;
+  else if (P.status === "done") {
+    const [pre, post] = S.plan_complete.split("{plan_summary}");
+    h = `<div class="card"><h2>Your safety plan</h2>${paras(pre.trim())}${summaryHTML()}${paras((post || "").trim())}<div class="row"><button id="pEdit">Edit my plan</button></div></div>`;
+  } else {
+    const k = KEYS[P.i];
+    h = `<div class="card"><span class="who">Step ${P.i + 1} of ${KEYS.length}</span>${paras(promptFor(k))}
+    <ul class="items">${P.items[P.i].map((x, n) => `<li><span>${esc(x)}</span><button class="quiet" data-rm="${n}" aria-label="Remove ${esc(x)}">Remove</button></li>`).join("")}</ul>
+    ${P.msg ? `<p class="note">${esc(P.msg)}</p>` : ""}
+    <div class="composer" style="margin-top:0"><textarea id="pBox" rows="1" aria-label="Add to this step"></textarea><button id="pAdd" class="primary">Add</button></div>
+    <div class="row">${P.i > 0 ? '<button id="pBack">Back</button>' : ""}<button id="pSkip">Skip</button><button id="pDone" class="primary">${P.i === KEYS.length - 1 ? "Finish" : "Done with this step"}</button><button id="pPause" class="quiet">Pause</button></div></div>`;
+  }
+  h += `<p class="who" style="margin-top:14px">${Vault.ok ? "Your plan is saved only on this device, encrypted. It is never stored on our servers."
+        : "This browser can’t store your plan securely, so it isn’t saved: it will be gone when you close this page. Consider writing it down too."}</p>`;
+  el.innerHTML = h;
+  const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  on("#pStart", startPlan); on("#pEdit", () => { P.status = "active"; P.i = 0; savePlan(); renderPlan(); });
+  on("#pBack", () => { P.i--; P.msg = ""; savePlan(); renderPlan(); });
+  on("#pSkip", next); on("#pDone", next); on("#pAdd", addItem);
+  on("#pPause", () => { P.status = "paused"; savePlan(); renderPlan(); });
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { P.items[P.i].splice(+b.dataset.rm, 1); savePlan(); renderPlan(); });
+}
+async function addItem() {
+  const v = $("#pBox").value.trim(); if (!v) return;
+  $("#pAdd").disabled = true;
+  try {
+    const j = await api("POST", "/v1/screen", {text: v, locale: LOCALE, language: LOCALE});
+    if (!j.allowed && j.crisis) { P.status = "paused"; savePlan(); show("chat"); showReply(j.crisis); return; }
+    if (!j.allowed) { P.msg = PLANC.scripts.plan_item_rejected; renderPlan(); return; }
+  } catch (e) { if (e.status === 401) return expired(); P.msg = "Couldn’t check that just now. Please try again."; renderPlan(); return; }
+  P.items[P.i].push(v.slice(0, 500)); P.msg = ""; savePlan(); renderPlan(); $("#pBox").focus();
+}
+function next() { P.msg = ""; if (P.i + 1 < KEYS.length) P.i++; else P.status = "done"; savePlan(); renderPlan(); }
+
+/* ---------- shell ---------- */
+function show(which) {
+  $("#chat").hidden = which !== "chat"; $("#plan").hidden = which !== "plan";
+  $("#tabChat").setAttribute("aria-selected", which === "chat"); $("#tabPlan").setAttribute("aria-selected", which === "plan");
+  if (which === "plan") renderPlan();
+}
+async function openConsent() {
+  $("#agree").disabled = true; $("#consentErr").hidden = true; $("#consentText").innerHTML = "";
+  try {
+    const r = await fetch("/v1/consent-text?locale=" + LOCALE); const j = await r.json(); if (!r.ok) throw 0;
+    $("#consentText").innerHTML = paras(j.text); $("#agree").disabled = false;
+  } catch (e) { $("#consentText").innerHTML = "<p>This language isn’t available yet. Please choose another language to continue.</p>"; }
+  if (!$("#consent").open) $("#consent").showModal();
+}
+async function begin() {
+  $("#agree").disabled = true; JUR = $("#country").value;
+  if ($("#cname0").value.trim()) setName($("#cname0").value);
+  try {
+    const j = await api("POST", "/v1/sessions", {consent: {accepted: true, version: "dev-0", share_transcript: $("#share").checked}, locale: LOCALE, jurisdiction: JUR || undefined, companion_name: NAME || undefined});
+    TOKEN = j.token; TIERS = j.language_tiers; SEQ = 0; labelTiers(); $("#consent").close();
+    $("#log").innerHTML = ""; setStatus(null);
+    if (j.opening) add("bot", paras(j.opening), LABEL.script);
+    startPoll(); await Promise.all([loadResources(), loadPlan()]);
+  } catch (e) { $("#consentErr").textContent = "Couldn’t start. Please try again."; $("#consentErr").hidden = false; $("#agree").disabled = false; }
+}
+async function wipe() {
+  try { if (TOKEN) await api("DELETE", "/v1/session", {}); } catch (e) {}
+  TOKEN = null; stopPoll(); stopVoice(); VOICE_OK = false; try { localStorage.clear(); } catch (e) {} Vault.wipe();
+  NAME = ""; $("#cname").value = $("#cname0").value = ""; applyBrand();
+  P = {status: "idle", i: 0, items: KEYS.map(() => []), msg: ""}; $("#log").innerHTML = ""; setStatus(null); show("chat"); openConsent();
+}
+function fillCountries() {             // exactly the countries this server has verified resources for
+  let dn = null; try { dn = new Intl.DisplayNames([LOCALE, "en"], {type: "region"}); } catch (e) {}
+  const sel = $("#country"), cur = sel.value;
+  sel.innerHTML = `<option value="">Prefer not to say</option>` + (CAPS.jurisdictions || [])
+    .map(c => [c, (dn && dn.of(c)) || c]).sort((a, b) => a[1].localeCompare(b[1]))
+    .map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join("");
+  sel.value = cur;
+}
+function setLocale(v) { LOCALE = v; $("#lang").value = $("#lang0").value = v; }
+
+$("#send").onclick = () => send(false);
+$("#box").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("#tabChat").onclick = () => show("chat"); $("#tabPlan").onclick = () => show("plan");
+$("#lang").onchange = e => { setLocale(e.target.value); loadResources(); loadPlan(); };
+$("#lang0").onchange = e => { setLocale(e.target.value); openConsent(); };
+$("#agree").onclick = begin;
+$("#consent").addEventListener("cancel", e => e.preventDefault());
+$("#helpBtn").onclick = async () => { await loadResources(); $("#helpRes").innerHTML = resCard(RES) || "<p>No verified support line is available for your area and language yet. Please reach someone near you who can be with you.</p>"; $("#help").showModal(); };
+$("#helpClose").onclick = () => $("#help").close();
+$("#exit").onclick = () => { stopVoice(); document.body.innerHTML = ""; location.replace("about:blank"); };
+$("#wipe").onclick = wipe;
+$("#discreet").onchange = () => { stopVoice(); applyBrand(); };
+$("#cnameSave").onclick = () => {
+  const v = $("#cname").value.trim(), ok = setName(v);
+  $("#cnameMsg").textContent = !v ? "Name cleared." : ok ? `Saved. I’ll go by ${ok}.` : "Please use letters only, up to 24, and not a job title like “Dr”.";
+};
+
+(async () => {
+  try { DEV = !!(await (await fetch("/healthz")).json()).dev; } catch (e) {}
+  $("#devNote").hidden = $("#devRisk").hidden = !DEV;
+  labelTiers(); await loadPlanLocal(); await setupVoice(); setName(NAME); openConsent();
+})();
+</script>
+</body>
+</html>

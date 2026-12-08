@@ -1,0 +1,116 @@
+# =====================================================================
+# Language Tier Policy (v0.1 draft)
+# "Supports all languages" = "SAFE in all languages", not "fluent in all".
+# Thresholds below are PLACEHOLDERS. Final values must be set by the
+# clinical advisory board before any launch.
+# =====================================================================
+
+policy_version: "0.1"
+owner: "Clinical Safety Board"
+
+tiers:
+  tier_1:
+    name: "Full support"
+    capabilities:
+      - supportive_chat          # CBT-style, grounding, psychoeducation
+      - risk_classification      # validated classifier
+      - safety_planning
+      - scripted_crisis_response
+      - human_handoff            # only where a partner exists for that language
+    requirements:
+      labeled_eval_set_min_examples: 2000      # clinician-labeled, per language
+      native_clinician_reviewers_min: 3
+      recall_imminent_risk_min: 0.98           # placeholder
+      recall_any_ideation_min: 0.95            # placeholder
+      dialect_coverage_checked: true
+      code_switch_and_romanized_tested: true
+      red_team_passed: true
+      partner_org_in_region: true
+      revalidation_interval_days: 90
+
+  tier_2:
+    name: "Beta support"
+    capabilities:
+      - risk_classification
+      - scripted_crisis_response
+      - supportive_chat_beta     # clearly labeled beta; tighter guardrails
+      - safety_planning
+    requirements:
+      labeled_eval_set_min_examples: 500
+      native_clinician_reviewers_min: 2
+      recall_imminent_risk_min: 0.95           # placeholder
+      scripted_responses_clinician_reviewed: true
+      red_team_passed: true
+      revalidation_interval_days: 60
+
+  tier_3:
+    name: "Safe fallback only"
+    capabilities:
+      - language_detection
+      - scripted_crisis_response   # translated AND clinician-reviewed
+      - local_resource_lookup      # from verified directory only
+      - self_help_toolkit_static   # pre-translated grounding/breathing content
+    prohibited:
+      - free_form_llm_chat         # until the language graduates
+    requirements:
+      scripted_crisis_message_reviewed_by_native_speaker: true
+      keyword_backstop_list_reviewed: true     # high-recall rules, e.g. "want to die" variants
+      revalidation_interval_days: 180
+    behavior_note: >
+      Users in Tier 3 receive an honest message that the system cannot yet
+      support them well in their language, plus the best verified local
+      resources and any other-language options they choose.
+
+# ---------------------------------------------------------------------
+# Promotion and demotion
+# ---------------------------------------------------------------------
+promotion:
+  process:
+    - native_clinician_labeled_test_set_built
+    - recall_measured_per_severity_tier_and_per_dialect
+    - red_team_review
+    - clinical_board_sign_off          # named human approver, logged
+    - staged_rollout_with_monitoring
+  rule: "No automatic promotion. Machine translation alone never qualifies."
+
+demotion:
+  triggers:
+    - recall_below_tier_minimum_on_monthly_audit
+    - missed_high_risk_case_confirmed_in_review
+    - revalidation_overdue
+    - partner_org_agreement_lapsed
+    - verified_resource_coverage_for_language_lost
+  action: "Immediate downgrade one tier; incident review within 72 hours."
+
+# ---------------------------------------------------------------------
+# Runtime behavior (applies to every message, every tier)
+# ---------------------------------------------------------------------
+runtime:
+  language_detection:
+    method: "multi-signal: script + model + user-declared preference"
+    on_low_confidence: "treat as Tier 3 and ask user to confirm language"
+    handle: [code_switching, romanized_scripts, mixed_script_messages]
+  risk_layer:
+    runs_outside_llm_chat_prompt: true
+    keyword_backstop_applies_to: all_tiers
+    bias_toward: high_recall
+  crisis_content:
+    source: "reviewed script library + verified resource directory"
+    llm_generated_phone_numbers: forbidden
+  location:
+    source: "user-stated or user-confirmed only"
+    never_assume_from_ip: true
+  escalation:
+    consult: "legal_profiles table for jurisdiction before any authority contact"
+    default_when_unknown: "no automatic contact with authorities"
+
+# ---------------------------------------------------------------------
+# Initial rollout proposal (to be confirmed with partners)
+# ---------------------------------------------------------------------
+launch_candidates:
+  note: "Pick ~5 languages across 3-4 continents where a clinical partner exists."
+  selection_criteria:
+    - regional_clinical_partner_available
+    - verified_crisis_resources_in_that_language
+    - large_unserved_population
+    - strong_LLM_baseline_performance

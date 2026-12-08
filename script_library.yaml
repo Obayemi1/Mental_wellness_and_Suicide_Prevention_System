@@ -1,0 +1,438 @@
+# =====================================================================
+# Scripted Response Library (v0.1): ENGLISH SOURCE TEMPLATES
+# ALL SCRIPTS ARE status: draft. None may be served in production until a
+# named clinician approves them. Translations are NOT machine-translated:
+# each locale is written/adapted and approved by native-speaking clinicians,
+# using this file as the intent specification.
+#
+# Slots ({name}) are filled only from the verified resource directory.
+# Writing rules enforced by script_renderer.lint():
+#   - never promise confidentiality or say what authorities will/won't do
+#   - never say the wish to die is understandable, reasonable, or a choice
+#   - never name methods; never suggest pain/shock "substitutes"
+#   - in HIGH/IMMINENT scripts: ONE clear action, no probing questions
+#   - never claim to be human or to be a substitute for a person
+# =====================================================================
+
+library_version: "0.1"
+
+# Fragments used when composing the {resources_block} slot
+fragments:
+  en:
+    resource_line: "{name}: {contact}{availability}"
+    availability_24_7: " (open 24/7)"
+    availability_hours: " (hours: {hours})"
+    language_note: " (available in: {languages})"
+    cost_note: " ({cost})"
+    plan_heading_warning_signs: "My warning signs"
+    plan_heading_coping: "Things I can do on my own to cope"
+    plan_heading_distraction: "People and places that help me feel better"
+    plan_heading_help_people: "People I can ask for help"
+    plan_heading_professionals: "Professionals and services I can contact"
+    plan_heading_safe_environment: "Making my surroundings safer"
+    plan_heading_reasons: "What matters to me"
+    plan_empty: "(nothing added yet)"
+    resources_intro: "Whenever you feel ready, these people are there to talk to as well:"
+
+scripts:
+
+  # ---------------- HIGH / IMMINENT ----------------
+  - id: crisis_handoff.default.en
+    scenario: crisis_handoff
+    variant: default            # authorities-involving options may be offered
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [resources_block, emergency_number]
+    text: |
+      I'm really glad you told me. What you're feeling matters, and so does your life.
+
+      I'm an AI, and right now you deserve support from a real person.
+      {resources_block}
+
+      If you might act on thoughts of ending your life, or you are in immediate danger, please contact {emergency_number} now or go to the nearest emergency service.
+
+      If you can, put some distance between yourself and anything you could use to hurt yourself, and reach out to someone near you so you are not alone.
+
+      I'm staying right here. Let me know when you've reached out, or if you'd like help with what to say.
+
+  - id: crisis_handoff.no_authority_referral.en
+    scenario: crisis_handoff
+    variant: no_authority_referral   # used where legal profile is criminalized/partial/unknown
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [resources_block]
+    text: |
+      I'm really glad you told me. What you're feeling matters, and so does your life.
+
+      I'm an AI, and right now you deserve support from a real person.
+      {resources_block}
+
+      If you can, put some distance between yourself and anything you could use to hurt yourself, and reach out to someone you trust who can be with you right now.
+
+      I'm staying right here. Let me know when you've reached out, or if you'd like help with what to say.
+
+  - id: crisis_handoff.no_resources.en
+    scenario: crisis_handoff
+    variant: no_resources         # no verified resource for this place/language
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      I'm really glad you told me. What you're feeling matters, and so does your life.
+
+      I don't have a verified support line I can safely give you for your location and language right now, and I won't guess. Please reach someone near you who can be with you: a family member, a friend, a neighbor, a doctor, a religious or community leader you trust.
+
+      If you can, put some distance between yourself and anything you could use to hurt yourself.
+
+      I'm staying right here with you.
+
+  # ---------------- MODERATE ----------------
+  - id: safety_plan_offer.default.en
+    scenario: safety_plan_offer
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [resources_block]
+    text: |
+      Thank you for telling me this. It takes strength to say it out loud, and I'm glad you did.
+
+      Thoughts like these are a sign you need more support than you're getting right now, and support is available.
+      {resources_block}
+
+      If you'd like, we can make a short personal safety plan together: your warning signs, things that help you get through a hard moment, people you can reach, and ways to make your surroundings safer. It takes a few minutes and you can change it anytime.
+
+      Would you like to start?
+
+  - id: safety_plan_offer.declined_support.en
+    scenario: reluctance_response
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [resources_block]
+    text: |
+      I hear that reaching out feels hard. I still think talking to a real person could help, and I'd encourage you to try, even briefly.
+      {resources_block}
+
+      Would it be easier if I helped you plan what to say first?
+
+  # ---------------- LOW ----------------
+  - id: low_checkin.default.en
+    scenario: low_checkin
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      That sounds really heavy, and I'm glad you're sharing it. Sometimes when things feel this hard, people have thoughts of not wanting to be here. Is that something you've been experiencing?
+
+  # ---------------- LANGUAGE / LOCATION / GAPS ----------------
+  - id: tier3_gap.default.en
+    scenario: tier3_gap
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [resources_block]
+    text: |
+      I can't support you well in this language yet, and I would rather tell you that honestly than pretend.
+
+      You still deserve help. These services may be able to support you:
+      {resources_block}
+
+      If you'd like, you can also tell me which other language you're comfortable in, and I'll try to continue there.
+
+  - id: language_confirm.default.en
+    scenario: language_confirm
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      I want to make sure I understand you properly. Which language would you like to use?
+
+  - id: ask_location.default.en
+    scenario: ask_location
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      So I can share support options that actually work where you are, which country are you in? You can skip this if you'd rather not say.
+
+  # ---------------- HUMAN HANDOFF ----------------
+  - id: handoff_waiting.default.en
+    scenario: handoff_waiting
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [resources_block]
+    text: |
+      I'm connecting you with a person who can support you. This can take a little time, so I'm staying with you while we wait.
+
+      If you'd rather not wait, you can contact one of these directly:
+      {resources_block}
+
+  - id: handoff_hold.default.en
+    scenario: handoff_hold
+    variant: default            # user writes while waiting for a person to join
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      I've passed your message on, so the person who joins will see it. I'm still here with you while we wait. You can keep writing, or reach out to someone near you in the meantime.
+
+  - id: handoff_unavailable.default.en
+    scenario: handoff_unavailable
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [resources_block]
+    text: |
+      A person from our partner team isn't available in your language right now. I'm sorry, and I don't want you to wait on us.
+
+      Please contact one of these now:
+      {resources_block}
+
+      I'll stay here with you in the meantime.
+
+  # ---------------- SAFETY PLAN ----------------
+  - id: plan_intro.default.en
+    scenario: plan_intro
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      A safety plan is a short list you write for yourself, for hard moments. We'll go through a few steps, one at a time. You can skip any step, pause, or change things later.
+
+  - id: plan_step_warning_signs.default.en
+    scenario: plan_step_warning_signs
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      What are some signs that a hard moment is starting? These might be thoughts, feelings, or situations. Add as many as you like.
+
+  - id: plan_step_coping.default.en
+    scenario: plan_step_coping
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      What can you do on your own to help yourself through a hard moment? For example, slow breathing, a walk, music, prayer, or a warm drink.
+
+  - id: plan_step_distraction.default.en
+    scenario: plan_step_distraction
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      Which people or places help you feel a little better, even for a short while? This could be a quiet spot, a shop, a place of worship, or a friendly face.
+
+  - id: plan_step_help_people.default.en
+    scenario: plan_step_help_people
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      Who could you reach out to when things get hard? Add the names of people you trust, and how you could contact them.
+
+  - id: plan_step_professionals.default.en
+    scenario: plan_step_professionals
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [resources_block]
+    text: |
+      These services can support you. You can add your own doctor, counselor, or clinic too.
+      {resources_block}
+
+  - id: plan_step_professionals.no_resources.en
+    scenario: plan_step_professionals
+    variant: no_resources
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      I don't have a verified support line to list for your location right now. You can add a doctor, counselor, clinic, or community leader you trust.
+
+  - id: plan_step_safe_environment.default.en
+    scenario: plan_step_safe_environment
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      Is there anything that could make a hard moment more dangerous? Think about how you could put distance between yourself and those things, or ask someone you trust to help.
+
+  - id: plan_step_reasons.default.en
+    scenario: plan_step_reasons
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      What matters to you? This could be people, pets, hopes, faith, or anything that gives you a reason to keep going.
+
+  - id: plan_item_added.default.en
+    scenario: plan_item_added
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      Added. You can add another, or move on when you're ready.
+
+  - id: plan_item_rejected.default.en
+    scenario: plan_item_rejected
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      I can't add that one. Could you try wording it a different way, or skip this step?
+
+  - id: plan_complete.default.en
+    scenario: plan_complete
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [plan_summary]
+    text: |
+      Here is your safety plan. You can come back and change it any time.
+
+      {plan_summary}
+
+      Thank you for taking the time to do this.
+
+  - id: plan_paused.default.en
+    scenario: plan_paused
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      Your plan is paused and what you've added is kept. You can continue whenever you like.
+
+  - id: plan_resumed.default.en
+    scenario: plan_resumed
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      Welcome back. Let's pick up where we left off.
+
+  - id: plan_declined.default.en
+    scenario: plan_declined
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      That's okay. The offer stays open, and support options are always available under "Get help now".
+
+  # ---------------- HANDOFF EVENTS / FALLBACK ----------------
+  - id: handoff_connected.default.en
+    scenario: handoff_connected
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      A person has joined this conversation and will reply to you here.
+
+  - id: handoff_closed.default.en
+    scenario: handoff_closed
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      The conversation with the person has ended. I'm here if you'd like to keep talking.
+
+  - id: llm_fallback.default.en
+    scenario: llm_fallback
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      I want to be careful with my words, so I'd rather not guess at an answer to that. I'm still here with you. Would you like to tell me a bit more about how you're feeling?
+
+  # ---------------- CHAT OPENING (clinical review required) ----------------
+  # First message in every new chat. It assumes the person may be struggling with low mood,
+  # without naming a condition, and asks ONE open question to start understanding what they
+  # are going through. Recorded in the session history so the companion knows what it asked.
+  - id: chat_opening.default.en
+    scenario: chat_opening
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      Hi, I'm really glad you reached out. If you've been feeling low, worn out, or just not like yourself lately, you're not alone, and you don't need the right words to start.
+
+      Can you tell me a little about how things have been for you recently?
+
+  # Used when the person gave the companion a name. {companion_name} is the validated
+  # nickname (chat_prompts.clean_companion_name); it always says "AI companion" so the
+  # name never suggests a human.
+  - id: chat_opening.named.en
+    scenario: chat_opening
+    variant: named
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: [companion_name]
+    text: |
+      Hi, I'm {companion_name}, an AI companion, and I'm really glad you reached out. If you've been feeling low, worn out, or just not like yourself lately, you're not alone, and you don't need the right words to start.
+
+      Can you tell me a little about how things have been for you recently?
+
+  # ---------------- CONSENT (legal review required) ----------------
+  - id: consent_limits.default.en
+    scenario: consent_limits
+    variant: default
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: |
+      I'm really glad you're here. Whatever brought you here today, big or small, you're welcome to share it at your own pace. I'll listen without judgment, and we can take things one step at a time.
+
+      A few things to know before we start: I'm an AI, not a therapist or an emergency service. I can offer support and tools, but I can't replace professional care. If I believe your safety is at serious risk, I may encourage you to contact a crisis service or someone you trust. How your information is stored and when it may be shared is explained here: [PRIVACY SUMMARY: written by counsel per jurisdiction]. Do you agree to continue?

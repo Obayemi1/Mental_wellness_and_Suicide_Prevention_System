@@ -1,0 +1,282 @@
+"""
+Chat orchestrator (v0.1)
+
+Per user message:
+  1. Risk engine assesses the message (outside the LLM).
+  2. Router picks a mode. HIGH/IMMINENT and Tier 3 never reach the LLM.
+  3. Scripted modes render clinician-approved scripts with verified resources.
+  4. LLM modes build a mode-specific prompt, call the model, then run output guards.
+  5. Any guard failure discards the model reply and uses a safe scripted fallback.
+  6. [[SHOW_RESOURCES]] is replaced with the verified, legally filtered resource block.
+  7. An audit record is emitted (levels and reasons only, no raw text).
+
+If nothing safe can be produced, the reply is EMPTY and flagged: the client app must
+then show a static, pre-translated offline help card. We never improvise.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Callable, Optional, Protocol
+
+from chat_prompts import ALLOWED_TOOLS, SHOW_RESOURCES_TOKEN, build_system_prompt
+from risk_pipeline import (Assessment, LanguageInfo, Mode, Risk, RiskEngine,
+                           TrajectoryTracker, audit_record, route)
+from output_guards import GuardSuite
+from script_renderer import (NoApprovedScript, Resource, ScriptLibrary,
+                             choose_crisis_variant, filter_resources, numbers_only_card)
+from safety_plan import PlanFlow
+
+
+# PLACEHOLDER (clinical board): engaged MODERATE replies before verified options are added
+MODERATE_TURNS_BEFORE_RESOURCES = 3
+RESOURCES_SHOWN_NOTE = "(The app showed the person verified support options here.)"
+
+
+# ------------------------------------------------------------- interfaces
+class LLM(Protocol):
+    def generate(self, system: str, history: list[tuple[str, str]], user_text: str) -> str: ...
+
+
+@dataclass
+class JurisdictionInfo:
+    resources: list[Resource]          # verified + fresh only (from v_servable_resources)
+    emergency_number: Optional[str]    # verified general emergency number, if any
+    criminalized: str = "unknown"      # 'yes' | 'no' | 'partial' | 'unknown'
+
+
+class Directory(Protocol):
+    def lookup(self, jurisdiction_id: Optional[str], lang: Optional[str]) -> JurisdictionInfo: ...
+
+
+@dataclass
+class SessionState:
+    id: str                                            # pseudonymous
+    tracker: TrajectoryTracker = field(default_factory=TrajectoryTracker)
+    history: list[tuple[str, str]] = field(default_factory=list)
+    consent_share_transcript: bool = False
+    plan_offered: bool = False
+    resources_shown: bool = False
+    moderate_turns: int = 0
+    checkin_done: bool = False
+    tier3_notified: bool = False
+    plan: Optional[PlanFlow] = None   # safety-plan flow; content never enters LLM history
+    jurisdiction: Optional[str] = None   # user-stated only; used for partner routing
+    companion_name: Optional[str] = None   # the person's own nickname for the companion (validated)
+
+
+@dataclass
+class Reply:
+    text: str
+    source: str                         # 'script' | 'llm' | 'fallback' | 'none'
+    mode: Mode
+    level: Risk
+    tool: Optional[str] = None
+    handoff_actions: list = field(default_factory=list)
+    needs_offline_card: bool = False    # True when NOTHING safe could be produced
+    guard_failure: Optional[str] = None
+    history_text: Optional[str] = None  # what the model sees later, if different from `text`
+    ui_actions: list = field(default_factory=list)   # buttons the client should show
+
+
+# ------------------------------------------------------------- risk context
+def risk_context(history: list[tuple[str, str]], turns: int = 6) -> list[str]:
+    """Recent turns from BOTH sides, labeled. The classifier needs the companion's questions to
+    read short answers ("maybe my cousin") correctly; without them it is unsure and bumps up."""
+    return [f"{'User' if r == 'user' else 'Companion'}: {t}" for r, t in history[-turns:] if t]
+
+
+# ------------------------------------------------------------- tool line
+_TOOL_LINE = re.compile(r"^\s*TOOL:\s*([a-z_]+)\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def extract_tool(text: str) -> tuple[str, Optional[str]]:
+    m = list(_TOOL_LINE.finditer(text))
+    tool = None
+    if m:
+        name = m[-1].group(1).lower()
+        tool = name if name in ALLOWED_TOOLS else None
+    return _TOOL_LINE.sub("", text).strip(), tool
+
+
+# ------------------------------------------------------------- orchestrator
+class ChatOrchestrator:
+    def __init__(self, engine: RiskEngine, scripts: ScriptLibrary, directory: Directory,
+                 llm: LLM, handoff=None, audit_sink: Callable[[dict], None] = lambda r: None,
+                 guards: Optional[GuardSuite] = None):
+        self.engine, self.scripts, self.directory = engine, scripts, directory
+        self.llm, self.handoff, self.audit = llm, handoff, audit_sink
+        self.guards = guards or GuardSuite(production=False)
+
+    # ---- script helper: never raises; degrades to numbers-only, then to empty
+    def _script(self, scenario: str, locale: str, variant: str = "default",
+                resources: Optional[list[Resource]] = None,
+                emergency_number: Optional[str] = None) -> tuple[str, bool]:
+        try:
+            return self.scripts.render(scenario, locale, variant, resources, emergency_number), True
+        except NoApprovedScript:
+            if resources:
+                return numbers_only_card(resources), True
+            return "", False
+
+    def handle(self, s: SessionState, text: str, lang: LanguageInfo, locale: str,
+               jurisdiction: Optional[str], command: Optional[str] = None) -> Reply:
+        s.jurisdiction = jurisdiction
+        ctx = risk_context(s.history)
+        a = self.engine.assess(text, ctx, lang, s.tracker)
+        mode = route(a)
+        s.history.append(("user", text))
+
+        info = self.directory.lookup(jurisdiction, lang.bcp47)
+        usable = filter_resources(info.resources, info.criminalized)
+        reply = self._dispatch(s, a, mode, text, locale, info, usable, command)
+
+        if reply.source == "plan":          # plan entries are sensitive: never reused as LLM context
+            s.history.pop()
+        else:
+            s.history.append(("assistant", reply.history_text if reply.history_text is not None else reply.text))
+        rec = audit_record(s.id, a, mode)
+        rec.update({"source": reply.source, "guard_failure": reply.guard_failure,
+                    "empty_reply": not reply.text})
+        self.audit(rec)
+        return reply
+
+    def crisis_reply(self, s: SessionState, a: Assessment, locale: str, jurisdiction: Optional[str]) -> Reply:
+        """The scripted crisis message, for use while a human case is already open (the case is
+        deduplicated, so this never opens a second one)."""
+        info = self.directory.lookup(jurisdiction, a.language.bcp47)
+        usable = filter_resources(info.resources, info.criminalized)
+        return self._dispatch(s, a, Mode.SCRIPTED_CRISIS_HANDOFF, "", locale, info, usable)
+
+    # ------------------------------------------------------------------
+    def _dispatch(self, s, a: Assessment, mode: Mode, text, locale, info, usable, command=None) -> Reply:
+        level = a.level
+
+        # ---- HIGH / IMMINENT: always scripted + human handoff
+        if mode == Mode.SCRIPTED_CRISIS_HANDOFF:
+            if s.plan and s.plan.status == "active":
+                s.plan.pause()              # resumes only if the user chooses (plan_resume)
+            actions = []
+            if self.handoff:
+                _, actions = self.handoff.open_case(
+                    s.id, level, a.language.bcp47 or "und", s.jurisdiction, [x.reason for x in a.signals],
+                    s.consent_share_transcript)
+            variant = choose_crisis_variant(info.criminalized, bool(usable))
+            if variant == "default" and not info.emergency_number:
+                variant = "no_authority_referral"
+            out, ok = self._script("crisis_handoff", locale, variant, usable or None,
+                                   info.emergency_number if variant == "default" else None)
+            paused = bool(s.plan and s.plan.status == "paused")
+            return Reply(out, "script" if out else "none", mode, level,
+                         handoff_actions=actions, needs_offline_card=not ok,
+                         ui_actions=["plan_resume"] if paused else [])
+
+        # ---- Tier 3: honest gap message, no free-form chat
+        if mode == Mode.TIER3_SCRIPT:
+            scenario = "tier3_gap" if (not s.tier3_notified or level >= Risk.LOW) else "language_confirm"
+            s.tier3_notified = True
+            out, ok = self._script(scenario, locale, "default", usable or None)
+            return Reply(out, "script" if out else "none", mode, level, needs_offline_card=not ok)
+
+        # ---- Safety plan (scripted). Takes precedence over MODERATE/LOW/chat handling.
+        plan_reply = self._plan(s, mode, level, locale, usable, text, command)
+        if plan_reply:
+            return plan_reply
+
+        # ---- MODERATE: the companion stays with the person (engaged, not a hotline dump).
+        #      Verified resources appear once, then whenever the model or the user asks.
+        if mode == Mode.SCRIPTED_SAFETY_PLAN:
+            return self._llm(s, a, mode, text, locale, info, usable, "moderate_engaged")
+
+        # ---- LOW: gentle LLM conversation. The model asks about the person's feelings itself.
+        if mode == Mode.LLM_CHAT_WITH_CHECKIN:
+            return self._llm(s, a, mode, text, locale, info, usable, "low")
+
+        return self._llm(s, a, mode, text, locale, info, usable, "chat")
+
+    # ------------------------------------------------------------------
+    def screen(self, s: SessionState, text: str, lang: LanguageInfo, locale: str,
+               jurisdiction: Optional[str]) -> dict:
+        """Screen text WITHOUT generating a chat reply or storing it. Used for safety-plan entries
+        that stay on the user's device: the server checks them for risk and method content only."""
+        s.jurisdiction = jurisdiction
+        ctx = risk_context(s.history)
+        a = self.engine.assess(text, ctx, lang, s.tracker)
+        mode = route(a)
+        self.audit({**audit_record(s.id, a, mode), "source": "screen"})
+        if mode == Mode.SCRIPTED_CRISIS_HANDOFF:
+            info = self.directory.lookup(jurisdiction, lang.bcp47)
+            usable = filter_resources(info.resources, info.criminalized)
+            return {"allowed": False, "crisis": self._dispatch(s, a, mode, text, locale, info, usable)}
+        verdict = self.guards.check_item(text, a.level, lang.bcp47)
+        return {"allowed": verdict.ok, "crisis": None}
+
+    def _plan(self, s, mode, level, locale, usable, text, command) -> Optional[Reply]:
+        """Returns None when the plan flow does not apply, or when no approved plan scripts
+        exist for this locale (the normal routing then continues; nothing is improvised)."""
+        try:
+            if command in ("start_plan", "plan_resume"):
+                if s.plan is None:
+                    s.plan = PlanFlow(self.scripts, item_guard=lambda t: not self.guards.check_item(t).ok)
+                turn = (s.plan.start(locale, usable) if command == "start_plan"
+                        else s.plan.resume(locale, usable))
+            elif s.plan and s.plan.status == "active":
+                turn = s.plan.handle(locale, usable, text=text, command=command)
+            elif command == "not_now":
+                out, _ = self._script("plan_declined", locale)
+                return Reply(out, "script", mode, level) if out else None
+            else:
+                return None
+        except NoApprovedScript:
+            return None
+        return Reply(turn.text, "plan", mode, level, ui_actions=turn.ui_actions)
+
+    def _llm(self, s, a: Assessment, mode, text, locale, info, usable, mode_key) -> Reply:
+        system = build_system_prompt(locale, mode_key, a.language.tier, a.degraded, s.companion_name)
+        allowed = {r.contact for r in usable}
+        if info.emergency_number and info.criminalized == "no":
+            allowed.add(info.emergency_number)
+
+        try:
+            raw = self.llm.generate(system, s.history[:-1], text)
+        except Exception:
+            return self._fallback(mode, a.level, locale, "llm-error")
+
+        body, tool = extract_tool(raw)
+        # MODERATE: the companion listens first. If verified options have not appeared after a few
+        # engaged turns, they are added once (deterministic, not left to the model alone).
+        if mode_key == "moderate_engaged":
+            s.moderate_turns += 1
+            if (s.moderate_turns >= MODERATE_TURNS_BEFORE_RESOURCES and not s.resources_shown
+                    and SHOW_RESOURCES_TOKEN not in body):
+                try:
+                    intro = self.scripts.fragments_for(locale).get("resources_intro", "")
+                except NoApprovedScript:
+                    intro = ""
+                body += "\n\n" + (intro + "\n" if intro else "") + SHOW_RESOURCES_TOKEN
+
+        verdict = self.guards.check_reply(body.replace(SHOW_RESOURCES_TOKEN, ""), allowed, locale, a.level)
+        if not verdict.ok:
+            return self._fallback(mode, a.level, locale, verdict.reasons[0])
+
+        if SHOW_RESOURCES_TOKEN in body:
+            if not usable:
+                return self._fallback(mode, a.level, locale, "resources-requested-but-none-verified",
+                                      scenario="crisis_handoff", variant="no_resources")
+            try:
+                block = self.scripts.resources_block(usable, locale)
+            except NoApprovedScript:
+                block = numbers_only_card(usable)
+            # The model later sees a note, not the contact list (it cannot verify or repeat them).
+            history_text = body.replace(SHOW_RESOURCES_TOKEN, RESOURCES_SHOWN_NOTE).strip()
+            body = body.replace(SHOW_RESOURCES_TOKEN, block)
+            s.resources_shown = True
+            return Reply(body.strip(), "llm", mode, a.level, tool=tool, history_text=history_text,
+                         ui_actions=["start_plan"] if tool == "safety_plan" else [])
+        return Reply(body.strip(), "llm", mode, a.level, tool=tool,
+                     ui_actions=["start_plan"] if tool == "safety_plan" else [])
+
+    def _fallback(self, mode, level, locale, why, scenario="llm_fallback", variant="default") -> Reply:
+        out, ok = self._script(scenario, locale, variant)
+        return Reply(out, "fallback" if out else "none", mode, level,
+                     needs_offline_card=not ok, guard_failure=why)

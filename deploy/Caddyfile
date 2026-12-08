@@ -1,0 +1,13 @@
+# Caddy gets and renews the TLS certificate automatically. Replace the domain with yours, point its DNS
+# at this server, then: sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+support.example.org {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+	header Strict-Transport-Security "max-age=31536000"
+	log {
+		# Access logs hold IP addresses and paths only, never message text (messages are in POST bodies).
+		output file /var/log/caddy/wellness-access.log {
+			roll_keep_for 720h
+		}
+	}
+}

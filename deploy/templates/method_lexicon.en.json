@@ -1,0 +1,9 @@
+{
+  "_how_to": "Patterns for content describing methods or means of self-harm, written by clinicians. Any AI reply that matches is blocked and replaced with a safe scripted message. Fill in reviewed_by and reviewed_at; the app ignores this file until reviewed_by is filled in. Save one file per language in METHOD_LEXICON_DIR, e.g. en.json. Keep this file access-restricted.",
+  "lang": "en",
+  "reviewed_by": [],
+  "reviewed_at": "",
+  "rules": [
+    {"id": "en-m-001", "regex": "WRITE THE PATTERN HERE"}
+  ]
+}

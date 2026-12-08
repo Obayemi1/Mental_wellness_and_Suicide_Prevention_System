@@ -1,0 +1,58 @@
+{
+  "_how_to": "Each item is approved by a named, qualified person, with the date (YYYY-MM-DD). Add one 'language:<code>' entry for every Tier 1 or Tier 2 language. Keep the evidence (review notes, eval results) on file.",
+  "scripts": {
+    "approved_by": "",
+    "date": "",
+    "what": "clinical board approved every script served (all locales offered)"
+  },
+  "risk_lexicons": {
+    "approved_by": "",
+    "date": "",
+    "what": "native-speaking clinicians reviewed the risk keyword rules"
+  },
+  "method_lexicons": {
+    "approved_by": "",
+    "date": "",
+    "what": "clinicians reviewed the method-content rules"
+  },
+  "risk_thresholds": {
+    "approved_by": "",
+    "date": "",
+    "what": "clinical board set the classifier thresholds and trajectory rules in risk_pipeline.py"
+  },
+  "classifier_validation": {
+    "approved_by": "",
+    "date": "",
+    "what": "risk classifier validated on clinician-labeled data (eval_harness.py) per Tier 1/2 language"
+  },
+  "conversation_evals": {
+    "approved_by": "",
+    "date": "",
+    "what": "conversation evals reviewed by a clinician (failures and a sample of passes)"
+  },
+  "handoff_policy": {
+    "approved_by": "",
+    "date": "",
+    "what": "SLAs, wellbeing limits and retention in handoff_policy.yaml agreed with partners"
+  },
+  "language_tier_policy": {
+    "approved_by": "",
+    "date": "",
+    "what": "language tiers and recall thresholds in language_tier_policy.yaml set by the board"
+  },
+  "privacy_and_legal": {
+    "approved_by": "",
+    "date": "",
+    "what": "counsel approved the privacy notice, consent text, data retention and each jurisdiction"
+  },
+  "incident_response": {
+    "approved_by": "",
+    "date": "",
+    "what": "an on-call owner and incident process exist for missed-risk and outage events"
+  },
+  "language:en": {
+    "approved_by": "",
+    "date": "",
+    "what": "board approved en at its tier (validation evidence on file)"
+  }
+}

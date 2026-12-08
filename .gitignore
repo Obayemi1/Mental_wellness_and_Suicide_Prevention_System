@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+.venv/
+venv/
+
+# secrets and local state
+.env
+*.env
+env
+*.db
+*.db-*
+
+# local logs and eval run outputs
+*.log
+evals/results/

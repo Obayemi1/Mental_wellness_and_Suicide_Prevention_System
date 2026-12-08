@@ -1,0 +1,6 @@
+# Python 3.12. Everything the server needs, without server-side voice.
+# Hosted dev (Render) installs only this file; requirements.txt adds the voice packages.
+anthropic==2.17.0
+PyYAML==6.0.4
+waitress==3.0.2
+cryptography==51.0.1   # encrypts the persistent state (state_store.py)

@@ -1,0 +1,24 @@
+# systemd unit. Install: sudo cp deploy/wellness.service /etc/systemd/system/ && sudo systemctl enable --now wellness
+[Unit]
+Description=Mental wellness companion (production.py)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=wellness
+Group=wellness
+WorkingDirectory=/opt/wellness
+EnvironmentFile=/etc/wellness/env
+ExecStart=/opt/wellness/venv/bin/python production.py
+# The launch gate makes production.py exit when anything is missing; don't restart-loop on that.
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=1
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/wellness /var/log/wellness
+
+[Install]
+WantedBy=multi-user.target

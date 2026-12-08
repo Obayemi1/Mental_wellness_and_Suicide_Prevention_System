@@ -1,0 +1,52 @@
+# =====================================================================
+# Human Handoff Policy (v0.1). ALL NUMBERS ARE PLACEHOLDERS.
+# Must be set by the clinical safety board together with each partner
+# organization, and written into the partner agreement.
+# =====================================================================
+policy_version: "0.1"
+
+# Time targets, in seconds, per risk level
+sla:
+  IMMINENT:
+    offer_ack_seconds: 20          # a responder offered the case must accept within this
+    first_contact_seconds: 60      # case must be ACCEPTED within this, or escalate
+  HIGH:
+    offer_ack_seconds: 45
+    first_contact_seconds: 180
+  MODERATE:                        # human contact is offered, not forced
+    offer_ack_seconds: 120
+    first_contact_seconds: 900
+
+# What happens when the SLA clock runs
+escalation:
+  page_supervisor_at_fraction_of_sla: 0.5   # supervisor alerted halfway to breach
+  widen_to_interpreter_at_fraction: 1.0     # allow interpreter-supported responders
+  tell_user_unavailable_at_fraction: 1.5    # scripted 'handoff_unavailable' + direct resources
+  keep_case_open_after_unavailable: true    # still try to connect; never silently drop
+  max_offers_per_case: 6
+
+# Responder wellbeing (non-negotiable: burned-out responders miss risk)
+wellbeing:
+  max_high_cases_per_shift: 4
+  mandatory_break_minutes_after_imminent: 20
+  mandatory_break_minutes_after_high: 10
+  debrief_required_after_imminent: true
+  supervisor_can_override_cap: true         # logged, with reason
+  anonymize_case_for_debrief: true
+
+# Privacy and data minimization
+context_sharing:
+  share_transcript_requires_consent: true   # jurisdiction-specific exceptions need counsel sign-off
+  responder_sees_by_default:
+    - risk_level
+    - language
+    - reason_codes                          # e.g. 'lexicon rule ids', never raw text
+    - session_pseudonym
+  transcript_retention_days: 30             # placeholder; per jurisdiction
+
+# Emergency dispatch is ALWAYS a human decision, never automatic
+emergency_dispatch:
+  automatic: false
+  requires_responder_initiation: true
+  requires_legal_profile_allows: true       # jurisdictions.auto_escalation_to_authorities_allowed
+  log_reason_required: true

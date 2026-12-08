@@ -1,0 +1,10 @@
+{
+  "_how_to": "One entry per partner crisis organization (with its signed agreement id) and per responder. Create each responder's key with: python deploy/new_responder.py <responder_id> <partner_id>. Only the key's hash goes here. languages: base language code -> native_staff or interpreter. accepts_min_level: lowest risk level the partner takes (MODERATE, HIGH or IMMINENT). jurisdictions: countries the partner serves (empty = any).",
+  "partners": [
+    {"id": "partner-1", "languages": {"en": "native_staff"}, "jurisdictions": ["NG"],
+     "accepts_min_level": "MODERATE", "agreement_id": ""}
+  ],
+  "responders": [
+    {"id": "responder-1", "partner_id": "partner-1", "key_sha256": ""}
+  ]
+}

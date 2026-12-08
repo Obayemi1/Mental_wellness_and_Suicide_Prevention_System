@@ -1,0 +1,28 @@
+# Render Blueprint: the DEV server on Render's free plan, for testers only.
+# Placeholder crisis resources, draft (unapproved) scripts, simulated risk enabled.
+# Not for real users: see PRODUCTION_READINESS.md and DEPLOY.md for production.
+# Free plan: sleeps after ~15 min idle (about a minute to wake); state is lost on every restart.
+services:
+  - type: web
+    name: wellness-dev
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-core.txt
+    startCommand: python api_wsgi.py
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY        # Render's proxy sets X-Forwarded-For
+        value: "1"
+      - key: SESSIONS_PER_IP_PER_MIN   # limits how fast one visitor can start chats (Claude costs)
+        value: "5"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: ANTHROPIC_API_KEY
+        sync: false            # entered in the Render dashboard; never committed
+      - key: DEV_RESPONDER_KEY
+        generateValue: true    # see it in the dashboard under Environment

@@ -1,0 +1,13 @@
+{
+  "_how_to": "Exported from the resource directory database (resource_directory_schema.sql). A resource is shown only when status is 'verified', last_verified_at is within verification_interval_days, and contact is a real number or address. Verify by calling: is it answered, free, open at the stated hours, and in the stated languages? may_involve_authorities = true if the line may contact police or emergency services. The legal profile per country must be reviewed by counsel: criminalized is yes, no, partial or unknown (whether a suicide attempt is a criminal offence). The emergency number is shown only if verified in the last 90 days.",
+  "exported_at": "",
+  "jurisdictions": {
+    "NG": {"criminalized": "", "emergency_number": "", "emergency_verified_at": "",
+           "reviewed_by_counsel": "", "reviewed_at": ""}
+  },
+  "resources": [
+    {"jurisdiction_id": "NG", "name": "", "contact": "PLACEHOLDER", "hours_24_7": false, "hours": "",
+     "languages": ["en"], "cost": "free", "may_involve_authorities": false, "is_emergency_number": false,
+     "status": "draft", "last_verified_at": "", "verification_interval_days": 90}
+  ]
+}
