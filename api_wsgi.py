@@ -312,7 +312,10 @@ def build_dev_service(clock=None, dev_mode: bool = True, use_claude: bool = Fals
     return svc
 
 
-if __name__ == "__main__":                                   # DEV ONLY
+def serve_dev() -> None:                                     # DEV ONLY: python api_wsgi.py, or app.py on Spaces
+    """Run the DEV server until stopped. Settings from the environment: HOST (default 127.0.0.1),
+    PORT (8080), DEV_RESPONDER_KEY, SESSIONS_PER_IP_PER_MIN (0 = no limit), TRUST_PROXY ("1")."""
+    import secrets
     import threading
     import time
     from socketserver import ThreadingMixIn
@@ -322,7 +325,6 @@ if __name__ == "__main__":                                   # DEV ONLY
         daemon_threads = True
 
     logging.basicConfig(level=logging.INFO)
-    import secrets
     rkey = os.environ.get("DEV_RESPONDER_KEY") or secrets.token_urlsafe(24)   # never the public default
     svc = build_dev_service(use_claude=True, responder_key=rkey)
 
@@ -344,3 +346,7 @@ if __name__ == "__main__":                                   # DEV ONLY
     make_server(host, port, make_app(svc, ["http://localhost:3000"], sessions_per_ip_per_min=limit,
                                      trust_proxy=os.environ.get("TRUST_PROXY") == "1"),
                 server_class=ThreadingWSGIServer).serve_forever()
+
+
+if __name__ == "__main__":
+    serve_dev()

@@ -18,6 +18,7 @@ sudo chown wellness: /var/lib/wellness /var/log/wellness
 cd /opt/wellness
 sudo python3.12 -m venv venv
 sudo venv/bin/pip install -r requirements.txt
+sudo venv/bin/pip install -r requirements-voice.txt   # only if you will set ENABLE_VOICE=1
 ```
 
 ## 2. Settings and secrets

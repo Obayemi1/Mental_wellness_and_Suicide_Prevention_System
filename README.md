@@ -3,8 +3,10 @@ title: Wellness Companion (dev)
 emoji: 🌱
 colorFrom: green
 colorTo: blue
-sdk: docker
-app_port: 8000
+sdk: gradio
+sdk_version: 6.33.0
+python_version: "3.12"
+app_file: app.py
 pinned: false
 short_description: AI wellness companion - dev build for testers
 ---
@@ -33,10 +35,13 @@ python api_wsgi.py
 ```
 
 Set `ANTHROPIC_API_KEY` for Claude replies. Open http://127.0.0.1:8080.
+Server-side voice is optional: also install `requirements-voice.txt`.
 
 ## Hosted dev (Hugging Face Spaces)
 
-Built from the `Dockerfile` (port 8000). Set these in the Space's **Settings → Variables and secrets**:
+A Gradio Space runs `app.py`, which starts this app's own server on port 7860 (no Gradio
+interface is built; the Space is only the host). Set these in the Space's
+**Settings → Variables and secrets**:
 
 - `ANTHROPIC_API_KEY` (secret)
 - `DEV_RESPONDER_KEY` (secret): key for the responder console at `/responder`

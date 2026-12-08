@@ -12,8 +12,8 @@ ENV PYTHONUNBUFFERED=1 \
     SESSIONS_PER_IP_PER_MIN=5
 
 WORKDIR /app
-COPY requirements-core.txt .
-RUN pip install -r requirements-core.txt      # no voice packages: too heavy for a free instance
+COPY requirements.txt .
+RUN pip install -r requirements.txt           # no voice packages (requirements-voice.txt): too heavy for free hosts
 COPY . .
 
 RUN useradd --create-home --uid 1000 app && chown -R app /app   # Hugging Face Spaces run as uid 1000

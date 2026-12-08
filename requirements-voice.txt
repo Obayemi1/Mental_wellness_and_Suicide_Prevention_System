@@ -1,0 +1,4 @@
+# Optional: server-side voice. Install after requirements.txt. See voice_io.py for voice model downloads.
+faster-whisper==1.2.1
+av==16.1.0            # av 17+ breaks faster-whisper's audio decoding (metadata_errors argument)
+piper-tts==1.9.0
