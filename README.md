@@ -18,7 +18,9 @@ and hand-off to human responders.
 
 ## This deployment is a DEV build, for testers only
 
-- Crisis resources are **placeholders**, not real support lines.
+- Help lines are real numbers from public sources (see `dev_resources.json`), but have **not
+  been call-tested**. In Nigeria only SURPIN is shown, the
+  one line confirmed never to involve police; see that file's notes.
 - Safety scripts are **drafts** that have not been clinically approved.
 - Simulated risk levels are enabled for testing.
 

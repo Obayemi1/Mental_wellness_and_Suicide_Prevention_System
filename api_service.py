@@ -70,7 +70,10 @@ class LanguageRegistry:
 
 class DevSimulatedClassifier:
     """Dev only: lets the prototype choose a risk level per message. Never used in production.
-    With no simulated level set, delegates to `fallback` (a real classifier) if one is given."""
+    With no simulated level set, delegates to `fallback` (a real classifier) if one is given.
+    A simulated level can only raise risk, never lower it: the real classifier still runs, and
+    the higher of the two wins. Otherwise the page's default "none" would silence the real
+    classifier and no crisis message would ever be caught."""
     def __init__(self, fallback=None):
         self._tl = threading.local()
         self.fallback = fallback
@@ -80,9 +83,12 @@ class DevSimulatedClassifier:
 
     def classify(self, text, ctx, lang):
         lvl = getattr(self._tl, "level", None)
-        if lvl is not None:
-            return lvl, 1.0
-        return self.fallback.classify(text, ctx, lang) if self.fallback else (Risk.NONE, 0.9)
+        real = self.fallback.classify(text, ctx, lang) if self.fallback else None
+        if lvl is None:
+            return real or (Risk.NONE, 0.9)
+        if real is not None and real[0] >= lvl:
+            return real
+        return lvl, 1.0
 
 
 @dataclass

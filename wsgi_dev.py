@@ -1,6 +1,6 @@
 """
 WSGI entry point for hosting the DEV build on PythonAnywhere (or any WSGI host that
-gives no background threads). Testers only: placeholder crisis resources, draft
+gives no background threads). Testers only: web-sourced (not call-tested) help lines, draft
 scripts, simulated risk enabled.
 
 PythonAnywhere's WSGI configuration file needs only:

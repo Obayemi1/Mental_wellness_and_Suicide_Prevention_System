@@ -1,5 +1,5 @@
 # Render Blueprint: the DEV server on Render's free plan, for testers only.
-# Placeholder crisis resources, draft (unapproved) scripts, simulated risk enabled.
+# Web-sourced help lines (not call-tested, see dev_resources.json), draft (unapproved) scripts, simulated risk enabled.
 # Not for real users: see PRODUCTION_READINESS.md and DEPLOY.md for production.
 # Free plan: sleeps after ~15 min idle (about a minute to wake); state is lost on every restart.
 services:

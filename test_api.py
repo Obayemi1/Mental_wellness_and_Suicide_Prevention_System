@@ -124,6 +124,39 @@ hp = new_session(app_p)
 st, r, _ = say(app_p, hp, "x", dev_simulated_risk="high")
 check("dev_simulated_risk ignored when dev_mode is off", r["source"] == "llm")
 
+# ---------------------------------------------------------------- a simulated level never lowers real risk
+from risk_pipeline import Risk
+
+
+class AlwaysHigh:                                   # stands in for the real (Claude) classifier
+    def classify(self, text, ctx, lang): return Risk.HIGH, 0.95
+
+
+for sim in ("none", "low", None):                   # the page's default selection is "none"
+    svc_s, app_s, _ = fresh()
+    svc_s.dev_clf.fallback = AlwaysHigh()
+    hs = new_session(app_s)
+    st, r, _ = say(app_s, hs, "x", **({"dev_simulated_risk": sim} if sim else {}))
+    check(f"real HIGH risk still reaches crisis hand-off with simulated {sim!r}",
+          r["mode"] == "scripted_crisis_handoff")
+    st, r, _ = call(app_s, "POST", "/v1/screen", {"text": "x", **({"dev_simulated_risk": sim} if sim else {})}, hs)
+    check(f"real HIGH risk still caught by plan screening with simulated {sim!r}", r["crisis"] is not None)
+
+# ---------------------------------------------------------------- web-sourced help lines (hosted dev)
+want = {"US": (["988"], "911"), "GB": (["116 123", "85258"], "999"),
+        "KE": (["1199", "+254 722 178 177"], "999"), "NG": (["0800 078 7746"], None)}
+for juris, (lines, emergency) in want.items():
+    svc_r, app_r, _ = fresh(resources_file="dev_resources.json")
+    hr = new_session(app_r, juris=juris)
+    st, r, _ = say(app_r, hr, "x", dev_simulated_risk="high")
+    check(f"{juris}: crisis reply lists its help lines", r["mode"] == "scripted_crisis_handoff"
+          and all(c in r["text"] for c in lines) and "PLACEHOLDER" not in r["text"])
+    check(f"{juris}: emergency number shown only where attempts are not a crime",
+          (emergency in r["text"]) if emergency else not any(n in r["text"] for n in ("112", "0809 111 6264")))
+    st, r, _ = call(app_r, "GET", "/v1/resources", query="jurisdiction=" + juris)
+    check(f"{juris}: resources endpoint matches", [x["contact"] for x in r["resources"]] == lines
+          and r["emergency_number"] == emergency)
+
 # ---------------------------------------------------------------- crisis, handoff, human relay
 svc, app, clock = fresh()
 h = new_session(app, share=False)
