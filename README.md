@@ -1,16 +1,3 @@
----
-title: Wellness Companion (dev)
-emoji: 🌱
-colorFrom: green
-colorTo: blue
-sdk: gradio
-sdk_version: 6.33.0
-python_version: "3.12"
-app_file: app.py
-pinned: false
-short_description: AI wellness companion - dev build for testers
----
-
 # AI-powered Mental Wellness and Suicide Prevention System
 
 A supportive chat companion with risk detection, scripted crisis responses, a safety-plan tool
@@ -53,14 +40,3 @@ the Render dashboard choose **New → Blueprint** and pick this repository. Rend
 
 The free plan sleeps after about 15 minutes idle (about a minute to wake), and all state is
 lost on every restart.
-
-## Hosted dev, alternative (Hugging Face Spaces)
-
-A Gradio Space runs `app.py`, which starts this app's own server on port 7860 (no Gradio
-interface is built; the Space is only the host). Set these in the Space's
-**Settings → Variables and secrets**:
-
-- `ANTHROPIC_API_KEY` (secret)
-- `DEV_RESPONDER_KEY` (secret): key for the responder console at `/responder`
-
-The app refuses to be embedded in other pages, so open it at its direct `*.hf.space` address.

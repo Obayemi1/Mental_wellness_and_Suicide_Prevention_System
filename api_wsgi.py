@@ -343,7 +343,7 @@ def build_dev_app():
     return svc, app, rkey
 
 
-def serve_dev() -> None:                                     # DEV ONLY: python api_wsgi.py, or app.py on Spaces
+def serve_dev() -> None:                                     # DEV ONLY: python api_wsgi.py
     """Run the DEV server until stopped. HOST (default 127.0.0.1) and PORT (8080) from the
     environment, plus the settings build_dev_app reads."""
     import threading

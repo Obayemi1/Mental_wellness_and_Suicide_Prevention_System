@@ -1,5 +1,5 @@
-# DEV server for hosted testing (Hugging Face Spaces, or any Docker host), testers only.
-# Placeholder crisis resources, draft (unapproved) scripts, simulated risk enabled.
+# DEV server for hosted testing (any Docker host), testers only.
+# Web-sourced help lines (not call-tested, see dev_resources.json), draft (unapproved) scripts, simulated risk enabled.
 # Not for real users: see PRODUCTION_READINESS.md and DEPLOY.md for production.
 FROM python:3.12-slim
 
@@ -16,7 +16,7 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt           # no voice packages (requirements-voice.txt): too heavy for free hosts
 COPY . .
 
-RUN useradd --create-home --uid 1000 app && chown -R app /app   # Hugging Face Spaces run as uid 1000
+RUN useradd --create-home --uid 1000 app && chown -R app /app
 USER app
 
 EXPOSE 8000
