@@ -15,9 +15,9 @@
   },
   "resources": [
     {"jurisdiction_id": "NG", "name": "SURPIN suicide prevention helpline", "contact": "0800 078 7746",
-     "hours_24_7": true, "hours": null, "languages": ["en"], "cost": "free", "may_involve_authorities": null,
+     "hours_24_7": true, "hours": null, "languages": ["en"], "cost": "free", "may_involve_authorities": false,
      "sources": ["https://www.surpinng.com/", "https://lifeline-international.com/member/nigeria-surpin/"],
-     "note": "Number on SURPIN's own site. 24-hour hours are from directories, not the official site."},
+     "note": "Number on SURPIN's own site. 24-hour hours are from directories, not the official site. may_involve_authorities false: the project owner reported on 2026-12-09 that SURPIN never involves the police. Hours, cost and languages were not confirmed by the same check."},
     {"jurisdiction_id": "NG", "name": "Mentally Aware Nigeria Initiative (MANI)", "contact": "0809 111 6264",
      "hours_24_7": false, "hours": "Hours unconfirmed", "languages": ["en"], "cost": null, "may_involve_authorities": null,
      "sources": ["https://findahelpline.com/ng", "https://mytherapist.ng/helplines"],

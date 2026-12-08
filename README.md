@@ -19,7 +19,8 @@ and hand-off to human responders.
 ## This deployment is a DEV build, for testers only
 
 - Help lines are real numbers from public sources (see `dev_resources.json`), but have **not
-  been call-tested**. In Nigeria none are shown yet: see that file's notes.
+  been call-tested**. In Nigeria only SURPIN is shown, the
+  one line confirmed never to involve police; see that file's notes.
 - Safety scripts are **drafts** that have not been clinically approved.
 - Simulated risk levels are enabled for testing.
 

@@ -144,7 +144,7 @@ for sim in ("none", "low", None):                   # the page's default selecti
 
 # ---------------------------------------------------------------- web-sourced help lines (hosted dev)
 want = {"US": (["988"], "911"), "GB": (["116 123", "85258"], "999"),
-        "KE": (["1199", "+254 722 178 177"], "999"), "NG": ([], None)}
+        "KE": (["1199", "+254 722 178 177"], "999"), "NG": (["0800 078 7746"], None)}
 for juris, (lines, emergency) in want.items():
     svc_r, app_r, _ = fresh(resources_file="dev_resources.json")
     hr = new_session(app_r, juris=juris)
@@ -152,7 +152,7 @@ for juris, (lines, emergency) in want.items():
     check(f"{juris}: crisis reply lists its help lines", r["mode"] == "scripted_crisis_handoff"
           and all(c in r["text"] for c in lines) and "PLACEHOLDER" not in r["text"])
     check(f"{juris}: emergency number shown only where attempts are not a crime",
-          (emergency in r["text"]) if emergency else not any(n in r["text"] for n in ("112", "0800 078 7746")))
+          (emergency in r["text"]) if emergency else not any(n in r["text"] for n in ("112", "0809 111 6264")))
     st, r, _ = call(app_r, "GET", "/v1/resources", query="jurisdiction=" + juris)
     check(f"{juris}: resources endpoint matches", [x["contact"] for x in r["resources"]] == lines
           and r["emergency_number"] == emergency)
