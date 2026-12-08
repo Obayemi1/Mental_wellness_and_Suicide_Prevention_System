@@ -1,4 +1,4 @@
-# DEV server for hosted testing (Koyeb), testers only.
+# DEV server for hosted testing (Hugging Face Spaces, or any Docker host), testers only.
 # Placeholder crisis resources, draft (unapproved) scripts, simulated risk enabled.
 # Not for real users: see PRODUCTION_READINESS.md and DEPLOY.md for production.
 FROM python:3.12-slim
@@ -16,7 +16,7 @@ COPY requirements-core.txt .
 RUN pip install -r requirements-core.txt      # no voice packages: too heavy for a free instance
 COPY . .
 
-RUN useradd --create-home app && chown -R app /app
+RUN useradd --create-home --uid 1000 app && chown -R app /app   # Hugging Face Spaces run as uid 1000
 USER app
 
 EXPOSE 8000
