@@ -212,7 +212,7 @@ async function send(viaVoice = false) {
   $("#box").value = ""; add("user", `<p>${esc(txt)}</p>`);
   const body = {text: txt, locale: LOCALE, language: LOCALE};
   if (NAME) body.companion_name = NAME;
-  if (DEV) body.dev_simulated_risk = $("#risk").value;
+  if (DEV && $("#risk").value !== "none") body.dev_simulated_risk = $("#risk").value;   // "none" = let the real classifier decide
   try { showReply(await api("POST", "/v1/messages", body)); } catch (e) { failure(e); }
 }
 

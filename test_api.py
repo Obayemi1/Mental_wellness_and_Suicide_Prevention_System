@@ -124,6 +124,24 @@ hp = new_session(app_p)
 st, r, _ = say(app_p, hp, "x", dev_simulated_risk="high")
 check("dev_simulated_risk ignored when dev_mode is off", r["source"] == "llm")
 
+# ---------------------------------------------------------------- a simulated level never lowers real risk
+from risk_pipeline import Risk
+
+
+class AlwaysHigh:                                   # stands in for the real (Claude) classifier
+    def classify(self, text, ctx, lang): return Risk.HIGH, 0.95
+
+
+for sim in ("none", "low", None):                   # the page's default selection is "none"
+    svc_s, app_s, _ = fresh()
+    svc_s.dev_clf.fallback = AlwaysHigh()
+    hs = new_session(app_s)
+    st, r, _ = say(app_s, hs, "x", **({"dev_simulated_risk": sim} if sim else {}))
+    check(f"real HIGH risk still reaches crisis hand-off with simulated {sim!r}",
+          r["mode"] == "scripted_crisis_handoff")
+    st, r, _ = call(app_s, "POST", "/v1/screen", {"text": "x", **({"dev_simulated_risk": sim} if sim else {})}, hs)
+    check(f"real HIGH risk still caught by plan screening with simulated {sim!r}", r["crisis"] is not None)
+
 # ---------------------------------------------------------------- crisis, handoff, human relay
 svc, app, clock = fresh()
 h = new_session(app, share=False)
