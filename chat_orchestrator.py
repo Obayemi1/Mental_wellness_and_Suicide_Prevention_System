@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional, Protocol
 
-from chat_prompts import ALLOWED_TOOLS, SHOW_RESOURCES_TOKEN, build_system_prompt
+from chat_prompts import ALLOWED_TOOLS, SHOW_ABUSE_RESOURCES_TOKEN, SHOW_RESOURCES_TOKEN, build_system_prompt
 from risk_pipeline import (Assessment, LanguageInfo, Mode, Risk, RiskEngine,
                            TrajectoryTracker, audit_record, route)
 from output_guards import GuardSuite
@@ -31,6 +31,7 @@ from safety_plan import PlanFlow
 # PLACEHOLDER (clinical board): engaged MODERATE replies before verified options are added
 MODERATE_TURNS_BEFORE_RESOURCES = 3
 RESOURCES_SHOWN_NOTE = "(The app showed the person verified support options here.)"
+ABUSE_SHOWN_NOTE = "(The app showed the person abuse support options, the emergency number if any, and the Quick exit button here.)"
 
 
 # ------------------------------------------------------------- interfaces
@@ -43,6 +44,9 @@ class JurisdictionInfo:
     resources: list[Resource]          # verified + fresh only (from v_servable_resources)
     emergency_number: Optional[str]    # verified general emergency number, if any
     criminalized: str = "unknown"      # 'yes' | 'no' | 'partial' | 'unknown'
+    # Lines for people hurt by someone else (domestic violence, abuse). Kept apart from the crisis
+    # lines: the criminalized filter is about suicide attempts and does not apply to them.
+    abuse_resources: list[Resource] = field(default_factory=list)
 
 
 class Directory(Protocol):
@@ -255,9 +259,18 @@ class ChatOrchestrator:
                     intro = ""
                 body += "\n\n" + (intro + "\n" if intro else "") + SHOW_RESOURCES_TOKEN
 
-        verdict = self.guards.check_reply(body.replace(SHOW_RESOURCES_TOKEN, ""), allowed, locale, a.level)
+        verdict = self.guards.check_reply(body.replace(SHOW_RESOURCES_TOKEN, "").replace(SHOW_ABUSE_RESOURCES_TOKEN, ""),
+                                          allowed, locale, a.level)
         if not verdict.ok:
             return self._fallback(mode, a.level, locale, verdict.reasons[0])
+
+        history_text = body
+        if SHOW_ABUSE_RESOURCES_TOKEN in body:
+            history_text = body.replace(SHOW_ABUSE_RESOURCES_TOKEN, ABUSE_SHOWN_NOTE)
+            body = body.replace(SHOW_ABUSE_RESOURCES_TOKEN, self._abuse_block(info, locale))
+            if SHOW_RESOURCES_TOKEN not in body:
+                return Reply(body.strip(), "llm", mode, a.level, tool=tool, history_text=history_text.strip(),
+                             ui_actions=["start_plan"] if tool == "safety_plan" else [])
 
         if SHOW_RESOURCES_TOKEN in body:
             if not usable:
@@ -268,13 +281,35 @@ class ChatOrchestrator:
             except NoApprovedScript:
                 block = numbers_only_card(usable)
             # The model later sees a note, not the contact list (it cannot verify or repeat them).
-            history_text = body.replace(SHOW_RESOURCES_TOKEN, RESOURCES_SHOWN_NOTE).strip()
+            history_text = history_text.replace(SHOW_RESOURCES_TOKEN, RESOURCES_SHOWN_NOTE).strip()
             body = body.replace(SHOW_RESOURCES_TOKEN, block)
             s.resources_shown = True
             return Reply(body.strip(), "llm", mode, a.level, tool=tool, history_text=history_text,
                          ui_actions=["start_plan"] if tool == "safety_plan" else [])
         return Reply(body.strip(), "llm", mode, a.level, tool=tool,
                      ui_actions=["start_plan"] if tool == "safety_plan" else [])
+
+    def _abuse_block(self, info: JurisdictionInfo, locale: str) -> str:
+        """The emergency number, abuse lines, then the Quick exit reminder. The emergency number is
+        shown even where suicide attempts are criminalized: calling for help against someone else
+        carries no legal risk for the caller."""
+        try:
+            fr = self.scripts.fragments_for(locale)
+        except NoApprovedScript:
+            fr = {}
+        parts = []
+        if info.emergency_number and fr.get("abuse_emergency"):
+            parts.append(fr["abuse_emergency"].format(number=info.emergency_number))
+        if info.abuse_resources:
+            try:
+                parts.append(self.scripts.resources_block(info.abuse_resources, locale))
+            except NoApprovedScript:
+                parts.append(numbers_only_card(info.abuse_resources))
+        elif fr.get("abuse_no_lines"):
+            parts.append(fr["abuse_no_lines"])
+        if fr.get("quick_exit_note"):
+            parts.append(fr["quick_exit_note"])
+        return "\n\n".join(parts)
 
     def _fallback(self, mode, level, locale, why, scenario="llm_fallback", variant="default") -> Reply:
         out, ok = self._script(scenario, locale, variant)

@@ -255,9 +255,14 @@ class ApiService:
     def resources_payload(self, jurisdiction: Optional[str], lang: Optional[str]) -> dict:
         info = self._info(jurisdiction, lang)
         usable = filter_resources(info.resources, info.criminalized)
-        return {"resources": [{"name": r.name, "contact": r.contact, "hours_24_7": r.hours_24_7,
-                               "hours": r.hours, "languages": r.languages, "cost": r.cost} for r in usable],
-                "emergency_number": info.emergency_number if info.criminalized == "no" else None}
+        row = lambda r: {"name": r.name, "contact": r.contact, "hours_24_7": r.hours_24_7, "hours": r.hours,
+                         "languages": r.languages, "cost": r.cost, "link": r.link}
+        return {"resources": [row(r) for r in usable],
+                "emergency_number": info.emergency_number if info.criminalized == "no" else None,
+                # Abuse: the emergency number is shown even where suicide attempts are criminalized
+                # (asking for help against someone else carries no legal risk for the caller).
+                "abuse": {"resources": [row(r) for r in getattr(info, "abuse_resources", [])],
+                          "emergency_number": info.emergency_number}}
 
     def get_resources(self, jurisdiction: Optional[str], language: Optional[str]) -> dict:
         if jurisdiction is not None and not JURIS_RE.match(jurisdiction):

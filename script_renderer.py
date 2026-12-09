@@ -48,6 +48,7 @@ class Resource:
     cost: Optional[str] = None
     may_involve_authorities: Optional[bool] = None   # None = unknown
     is_emergency_number: bool = False
+    link: Optional[str] = None                       # e.g. sms:85258?body=SHOUT; default is a tel: link
 
 
 # ----------------------------------------------------------------------
@@ -122,10 +123,10 @@ class ScriptLibrary:
             avail = fr["availability_24_7"] if r.hours_24_7 else (
                 fr["availability_hours"].format(hours=r.hours) if r.hours else "")
             line = fr["resource_line"].format(name=r.name, contact=r.contact, availability=avail)
-            if r.languages:
+            if r.languages and fr.get("language_note"):
                 line += fr["language_note"].format(languages=", ".join(r.languages))
             if r.cost:
-                line += fr["cost_note"].format(cost=r.cost)
+                line += fr["cost_note"].format(cost=r.cost[:1].upper() + r.cost[1:])
             lines.append("- " + line)
         return "\n".join(lines)
 

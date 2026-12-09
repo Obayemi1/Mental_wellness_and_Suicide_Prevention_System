@@ -289,11 +289,13 @@ def build_dev_service(clock=None, dev_mode: bool = True, use_claude: bool = Fals
                 base = (lang or "").split("-")[0]
                 rows = [r for r in data["resources"] if r["jurisdiction_id"] == jurisdiction]
                 rows.sort(key=lambda r: 0 if base and base in (r.get("languages") or []) else 1)
-                return JurisdictionInfo(
-                    [Resource(r["name"], r["contact"], bool(r.get("hours_24_7")), r.get("hours"),
-                              r.get("languages"), r.get("cost"), r.get("may_involve_authorities"))
-                     for r in rows],
-                    j.get("emergency_number"), crim if crim in ("yes", "no", "partial") else "unknown")
+                res = lambda topic: [Resource(r["name"], r["contact"], bool(r.get("hours_24_7")), r.get("hours"),
+                                              r.get("languages"), r.get("cost"), r.get("may_involve_authorities"),
+                                              link=r.get("link"))
+                                     for r in rows if r.get("topic", "crisis") == topic]
+                return JurisdictionInfo(res("crisis"), j.get("emergency_number"),
+                                        crim if crim in ("yes", "no", "partial") else "unknown",
+                                        abuse_resources=res("abuse"))
 
     class Llm:
         def generate(self, system, history, text):

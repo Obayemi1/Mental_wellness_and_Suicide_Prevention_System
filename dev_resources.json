@@ -1,5 +1,5 @@
 {
-  "_how_to": "DEV ONLY: the help lines the hosted dev build shows. Collected from public web sources on 2026-12-09 and NOT call-tested: nobody has yet called each line to confirm it is answered, free, and open at the stated hours. Production never reads this file; it reads RESOURCE_DIRECTORY, the verified export (see deploy/templates/resource_directory.json and PRODUCTION_READINESS.md item 4). may_involve_authorities: true if the line may contact police or emergency services, null if unknown. Where criminalized is not 'no', the app hides every line that is not explicitly false, and the emergency number. The legal status per country is from news and legal reporting, not reviewed by counsel.",
+  "_how_to": "DEV ONLY: the help lines the hosted dev build shows. Collected from public web sources on 2026-12-09 and NOT call-tested: nobody has yet called each line to confirm it is answered, free, and open at the stated hours. Production never reads this file; it reads RESOURCE_DIRECTORY, the verified export (see deploy/templates/resource_directory.json and PRODUCTION_READINESS.md item 4). may_involve_authorities: true if the line may contact police or emergency services, null if unknown. Where criminalized is not 'no', the app hides every line that is not explicitly false, and the emergency number. The legal status per country is from news and legal reporting, not reviewed by counsel. topic: 'crisis' (default) or 'abuse' (shown when someone is hurt by another person, together with the emergency number, which is shown for abuse even where suicide attempts are criminalized). link: optional, e.g. an sms: link for a text line; otherwise the page makes a tel: link from contact.",
   "collected_at": "2026-12-09",
   "jurisdictions": {
     "NG": {"criminalized": "yes", "emergency_number": "112",
@@ -18,6 +18,10 @@
      "hours_24_7": true, "hours": null, "languages": ["en"], "cost": "free", "may_involve_authorities": false,
      "sources": ["https://www.surpinng.com/", "https://lifeline-international.com/member/nigeria-surpin/"],
      "note": "Number on SURPIN's own site. 24-hour hours are from directories, not the official site. may_involve_authorities false: the project owner reported on 2026-12-09 that SURPIN never involves the police. Hours, cost and languages were not confirmed by the same check."},
+    {"jurisdiction_id": "NG", "topic": "abuse", "name": "She Writes Woman (Safe Place Nigeria)", "contact": "0800 800 2000",
+     "hours_24_7": true, "hours": null, "languages": ["en"], "cost": "free", "may_involve_authorities": null,
+     "sources": ["https://mytherapist.ng/helplines"],
+     "note": "Domestic and sexual violence line, toll-free, 24/7, per one directory. Another directory (progress.guide) lists 0800 800 2000 as MANI's number, and no official She Writes Woman page confirming it was found. Added at the project owner's request on 2026-12-09; call-test first."},
     {"jurisdiction_id": "NG", "name": "Mentally Aware Nigeria Initiative (MANI)", "contact": "0809 111 6264",
      "hours_24_7": false, "hours": "Hours unconfirmed", "languages": ["en"], "cost": null, "may_involve_authorities": null,
      "sources": ["https://findahelpline.com/ng", "https://mytherapist.ng/helplines"],
@@ -35,7 +39,7 @@
     {"jurisdiction_id": "GB", "name": "Samaritans", "contact": "116 123",
      "hours_24_7": true, "hours": null, "languages": ["en"], "cost": "free", "may_involve_authorities": null,
      "sources": ["https://www.nhs.uk/conditions/suicide/", "https://www.mind.org.uk/information-support/guides-to-support-and-services/crisis-services/useful-contacts/"]},
-    {"jurisdiction_id": "GB", "name": "Shout (text SHOUT)", "contact": "85258",
+    {"jurisdiction_id": "GB", "name": "Shout (text SHOUT)", "contact": "85258", "link": "sms:85258?&body=SHOUT",
      "hours_24_7": true, "hours": null, "languages": ["en"], "cost": "free", "may_involve_authorities": null,
      "sources": ["https://www.nhs.uk/conditions/suicide/"],
      "note": "Text service. Free on most networks."},

@@ -111,14 +111,15 @@ class VerifiedDirectory:
         rows = [r for r in self.resources if r.get("jurisdiction_id") == jurisdiction_id and self.servable(r)]
         base = (lang or "").split("-")[0]
         rows.sort(key=lambda r: 0 if base and base in (r.get("languages") or []) else 1)   # their language first
-        res = [Resource(r["name"], r["contact"], bool(r.get("hours_24_7")), r.get("hours"), r.get("languages"),
-                        r.get("cost"), r.get("may_involve_authorities"), bool(r.get("is_emergency_number")))
-               for r in rows]
+        res = lambda topic: [Resource(r["name"], r["contact"], bool(r.get("hours_24_7")), r.get("hours"),
+                                      r.get("languages"), r.get("cost"), r.get("may_involve_authorities"),
+                                      bool(r.get("is_emergency_number")), r.get("link"))
+                             for r in rows if r.get("topic", "crisis") == topic]
         em = j.get("emergency_number")
         em_ts = self._ts(j.get("emergency_verified_at"))
         if not em or em_ts is None or self.clock() - em_ts > 90 * 86400 or PLACEHOLDER_RE.search(str(em)):
             em = None                                               # unverified emergency numbers are never shown
-        return JurisdictionInfo(res, em, crim)
+        return JurisdictionInfo(res("crisis"), em, crim, abuse_resources=res("abuse"))
 
 
 # ============================================================ configuration + gate

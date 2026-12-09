@@ -53,7 +53,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <div class="app">
 <header>
   <span class="brand" id="brand">Calm</span>
-  <button id="exit" class="quiet" title="Leave this page right away and clear it">Quick exit</button>
+  <button id="exit" class="quiet" title="Leave this page right away: clears this chat and opens a weather page">Quick exit</button>
   <button id="helpBtn" class="help">Get help now</button>
 </header>
 <div class="bar">
@@ -82,6 +82,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <span class="composer" style="margin:4px 0 0"><input id="cname" maxlength="24" autocomplete="off" placeholder="Choose a name" style="flex:1;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:44px"><button id="cnameSave" type="button">Save</button></span>
       <span id="cnameMsg" class="who" role="status"></span></label>
     <label><input type="checkbox" id="discreet"> Show this app as “Notes”</label>
+    <label><input type="checkbox" id="exitPlan"> “Quick exit” also deletes my safety plan <span class="who" style="display:inline">(choose this if someone else may use this device)</span></label>
     <div id="vcheckRow"><button id="vcheck" type="button">Voice check</button> <span class="who" style="display:inline">tests the microphone, speech recognition and the speaking voice</span>
       <pre id="vout" role="status" style="white-space:pre-wrap;font:.85rem/1.4 ui-monospace,monospace;margin:8px 0 0" hidden></pre></div>
     <label id="speakRow" hidden><input type="checkbox" id="speakReplies" checked> Read replies aloud when I talk</label>
@@ -133,8 +134,25 @@ let TOKEN = null, SEQ = 0, DEV = false, TIERS = {en: 1, sw: 2, ha: 3}, LOCALE = 
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const paras = t => t.split("\n\n").map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
-const resLine = r => `- ${r.name}: ${r.contact}${r.hours_24_7 ? " (open 24/7)" : ""}`;
-const resCard = R => (R && R.length) ? `<div class="res">${R.map(r => `<strong>${esc(r.name)}</strong>${esc(r.contact)}${r.hours_24_7 ? "<br>Open 24/7" : ""}`).join("")}</div>` : "";
+const resLine = r => `- ${r.name}: ${r.contact}${r.hours_24_7 ? " · 24/7" : ""}`;
+const telHref = c => "tel:" + String(c).replace(/[^\d+]/g, "");
+const callLink = (contact, link) => `<a href="${esc(link || telHref(contact))}">${esc(contact)}</a>`;
+const resMeta = r => [r.cost ? r.cost[0].toUpperCase() + r.cost.slice(1) : "", r.hours_24_7 ? "24/7" : (r.hours || "")].filter(Boolean).join(" · ");
+const resCard = R => (R && R.length) ? `<div class="res">${R.map(r => `<strong>${esc(r.name)}</strong>${callLink(r.contact, r.link)}${resMeta(r) ? "<br>" + esc(resMeta(r)) : ""}`).join("")}</div>` : "";
+// Every help number the server gave this page, so the same numbers in a reply become tap-to-call links.
+let CONTACTS = [];
+function rememberContacts(j) {
+  const m = new Map(CONTACTS.map(c => [c.contact, c]));
+  const add = (contact, link) => { if (contact && !m.has(contact)) m.set(contact, {contact, link}); };
+  (j.resources || []).forEach(r => add(r.contact, r.link)); add(j.emergency_number);
+  if (j.abuse) { (j.abuse.resources || []).forEach(r => add(r.contact, r.link)); add(j.abuse.emergency_number); }
+  CONTACTS = [...m.values()].sort((a, b) => b.contact.length - a.contact.length);
+}
+function linkContacts(html) {   // one pass, longest first, never inside a longer number
+  if (!CONTACTS.length) return html;
+  const re = new RegExp(`(^|[^\\d+])(${CONTACTS.map(c => esc(c.contact).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?!\\d)`, "g");
+  return html.replace(re, (all, pre, hit) => { const c = CONTACTS.find(x => esc(x.contact) === hit); return pre + callLink(c.contact, c.link); });
+}
 
 async function api(method, path, body) {
   const h = {"Content-Type": "application/json"}; if (TOKEN) h["X-Session-Token"] = TOKEN;
@@ -181,7 +199,8 @@ function showReply(r) {
   if (r.handoff) setStatus(r.handoff.status);
   if (r.source === "human_relay") return;
   if (r.mode === "scripted_crisis_handoff" && P.status === "active") { P.status = "paused"; savePlan(); }
-  const html = (r.text ? paras(r.text) : "") + (r.resources ? resCard(r.resources.resources) : "");
+  if (r.resources) rememberContacts(r.resources);
+  const html = (r.text ? linkContacts(paras(r.text)) : "") + (r.resources ? resCard(r.resources.resources) : "");
   if (!html) return;
   const d = add("bot", html, LABEL[r.source] || LABEL.llm);
   if (r.text) speak(r.text);
@@ -206,14 +225,17 @@ function failure(e) {
 }
 function expired() { stopPoll(); stopVoice(); TOKEN = null; add("bot", "<p>This session has ended. Please start again.</p>", "System"); openConsent(); }
 
+let PENDING = false, LAST_SENT = 0;
 async function send(viaVoice = false) {
-  const txt = $("#box").value.trim(); if (!txt || !TOKEN) return;
+  const txt = $("#box").value.trim(); if (!txt || !TOKEN || PENDING) return;   // one message at a time: replies stay in order
   VOICE_MODE = viaVoice === true; if (!VOICE_MODE) stopSpeaking();   // replies are read aloud only after the person spoke
   $("#box").value = ""; add("user", `<p>${esc(txt)}</p>`);
   const body = {text: txt, locale: LOCALE, language: LOCALE};
   if (NAME) body.companion_name = NAME;
   if (DEV && $("#risk").value !== "none") body.dev_simulated_risk = $("#risk").value;   // "none" = let the real classifier decide
+  PENDING = true; $("#send").disabled = true; LAST_SENT = Date.now();
   try { showReply(await api("POST", "/v1/messages", body)); } catch (e) { failure(e); }
+  finally { PENDING = false; $("#send").disabled = false; }
 }
 
 function onEvent(e) {
@@ -223,17 +245,21 @@ function onEvent(e) {
     showReply({source: "script", text: e.text, resources: e.resources, ui_actions: []});
   } else if (e.type === "human_message") { add("bot", paras(e.text), "Person"); speak(e.text); }
 }
+// Fast (3 s) while a person may be connecting or just sent something; otherwise every 20 s.
+const pollDelay = () => (!$("#status").hidden || Date.now() - LAST_SENT < 120000) ? 3000 : 20000;
 function startPoll() {
-  stopPoll(); let busy = false;                  // never stack requests: on a slow link they would delay everything else
-  POLL = setInterval(async () => {
-    if (busy || document.hidden) return;
-    busy = true;
-    try { const j = await api("GET", "/v1/events?after=" + SEQ); SEQ = j.seq; j.events.forEach(onEvent); }
-    catch (e) { if (e.status === 401) { stopPoll(); expired(); } }
-    finally { busy = false; }
-  }, 3000);
+  stopPoll(); const me = POLL = {};              // one loop at a time; a request never overlaps the next
+  const tick = async () => {
+    if (POLL !== me) return;
+    if (!document.hidden) {
+      try { const j = await api("GET", "/v1/events?after=" + SEQ); SEQ = j.seq; j.events.forEach(onEvent); }
+      catch (e) { if (e.status === 401) { stopPoll(); expired(); return; } }
+    }
+    if (POLL === me) me.t = setTimeout(tick, pollDelay());
+  };
+  me.t = setTimeout(tick, 3000);
 }
-function stopPoll() { if (POLL) clearInterval(POLL); POLL = null; }
+function stopPoll() { if (POLL) clearTimeout(POLL.t); POLL = null; }
 
 /* ---------- voice (browser speech recognition + speech synthesis; text still goes through the same API) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -268,9 +294,10 @@ function speechVoice(naturalOnly = false) {   // never read a reply in a voice f
   if (!TTS) return null;
   const want = LOCALE.split("-")[0].toLowerCase();
   const fits = TTS.getVoices().filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === want);
-  const natural = fits.find(v => NATURAL_VOICE.test(v.name));
+  const local = JUR ? fits.filter(v => v.lang.toUpperCase().replace("_", "-").endsWith("-" + JUR)) : [];   // the person's accent first
+  const natural = local.find(v => NATURAL_VOICE.test(v.name)) || fits.find(v => NATURAL_VOICE.test(v.name));
   if (naturalOnly) return natural || null;
-  return natural || fits.find(v => v.localService) || fits[0] || null;
+  return local.find(v => NATURAL_VOICE.test(v.name)) || local[0] || natural || fits.find(v => v.localService) || fits[0] || null;
 }
 let SPEAK_TOKEN = 0;
 function speak(text, forced = false) {      // forced = the person tapped "Play reply" (always allowed)
@@ -505,8 +532,23 @@ async function setupVoice() {
 }
 
 /* ---------- data from the server ---------- */
+let EMERGENCY = null, ABUSE = {resources: [], emergency_number: null};
 async function loadResources() {
-  try { RES = (await api("GET", `/v1/resources?${JUR ? "jurisdiction=" + JUR + "&" : ""}language=${LOCALE}`)).resources; } catch (e) { RES = []; }
+  try {
+    const j = await api("GET", `/v1/resources?${JUR ? "jurisdiction=" + JUR + "&" : ""}language=${LOCALE}`);
+    RES = j.resources; EMERGENCY = j.emergency_number; ABUSE = j.abuse || ABUSE; rememberContacts(j);
+  } catch (e) { RES = []; EMERGENCY = null; }
+}
+function helpHTML() {
+  const em = n => `<p><strong>Emergency: ${callLink(n)}</strong></p>`;
+  let h = EMERGENCY ? em(EMERGENCY) : "";
+  h += resCard(RES) || "<p>No verified support line is available for your area and language yet. Please reach someone near you who can be with you.</p>";
+  if (ABUSE.emergency_number || ABUSE.resources.length) {
+    h += `<h3 style="margin:1em 0 .3em;font-size:1rem">If someone is hurting or threatening you</h3>`;
+    if (ABUSE.emergency_number) h += `<p>If you are in danger right now, call ${callLink(ABUSE.emergency_number)}.</p>`;
+    h += resCard(ABUSE.resources) + `<p class="note">If someone might see your screen, “Quick exit” at the top leaves this page right away.</p>`;
+  }
+  return h;
 }
 async function loadPlan() {
   try { PLANC = await api("GET", "/v1/plan-content?locale=" + LOCALE); } catch (e) { PLANC = null; }
@@ -661,9 +703,25 @@ $("#lang").onchange = e => { setLocale(e.target.value); loadResources(); loadPla
 $("#lang0").onchange = e => { setLocale(e.target.value); openConsent(); };
 $("#agree").onclick = begin;
 $("#consent").addEventListener("cancel", e => e.preventDefault());
-$("#helpBtn").onclick = async () => { await loadResources(); $("#helpRes").innerHTML = resCard(RES) || "<p>No verified support line is available for your area and language yet. Please reach someone near you who can be with you.</p>"; $("#help").showModal(); };
+$("#helpBtn").onclick = async () => { await loadResources(); $("#helpRes").innerHTML = helpHTML(); $("#help").showModal(); };
 $("#helpClose").onclick = () => $("#help").close();
-$("#exit").onclick = () => { stopVoice(); document.body.innerHTML = ""; location.replace("about:blank"); };
+// Quick exit: end the session, clear the chat and the name, and replace this page with an everyday
+// one (a blank page looks suspicious). The encrypted plan is kept unless the person chose otherwise.
+const EXIT_URL = "https://www.bbc.com/weather";   // no bot checks (Google can show a captcha page)
+$("#exit").onclick = () => {
+  stopVoice();
+  const t = TOKEN; TOKEN = null;
+  if (t) try { fetch("/v1/session", {method: "DELETE", keepalive: true, body: "{}",
+                                     headers: {"Content-Type": "application/json", "X-Session-Token": t}}); } catch (e) {}
+  try {
+    if (localStorage.getItem("exit_plan") === "1") { localStorage.clear(); localStorage.setItem("exit_plan", "1"); }   // keep the choice itself
+    else localStorage.removeItem("cname");
+  } catch (e) {}
+  document.body.innerHTML = "";
+  location.replace(EXIT_URL);
+};
+$("#exitPlan").checked = (() => { try { return localStorage.getItem("exit_plan") === "1"; } catch (e) { return false; } })();
+$("#exitPlan").onchange = e => { try { e.target.checked ? localStorage.setItem("exit_plan", "1") : localStorage.removeItem("exit_plan"); } catch (x) {} };
 $("#wipe").onclick = wipe;
 $("#discreet").onchange = () => { stopVoice(); applyBrand(); };
 $("#cnameSave").onclick = () => {

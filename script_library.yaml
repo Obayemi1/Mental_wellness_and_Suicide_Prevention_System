@@ -20,10 +20,13 @@ library_version: "0.1"
 fragments:
   en:
     resource_line: "{name}: {contact}{availability}"
-    availability_24_7: " (open 24/7)"
-    availability_hours: " (hours: {hours})"
-    language_note: " (available in: {languages})"
-    cost_note: " ({cost})"
+    availability_24_7: " · 24/7"
+    availability_hours: " · {hours}"
+    language_note: ""                 # languages are not listed: the codes read as leftover data
+    cost_note: " · {cost}"
+    abuse_emergency: "If you are in danger right now, call {number}."
+    abuse_no_lines: "I don't have a verified abuse support line for your location yet."
+    quick_exit_note: "If someone might see your screen, the Quick exit button at the top leaves this page right away."
     plan_heading_warning_signs: "My warning signs"
     plan_heading_coping: "Things I can do on my own to cope"
     plan_heading_distraction: "People and places that help me feel better"

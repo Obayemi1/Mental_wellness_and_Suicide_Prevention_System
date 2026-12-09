@@ -157,6 +157,40 @@ for juris, (lines, emergency) in want.items():
     check(f"{juris}: resources endpoint matches", [x["contact"] for x in r["resources"]] == lines
           and r["emergency_number"] == emergency)
 
+# ---------------------------------------------------------------- abuse: its own lines, the emergency number, Quick exit
+from chat_prompts import SHOW_ABUSE_RESOURCES_TOKEN, build_system_prompt
+
+
+class AbuseLlm:                                     # the model asks for abuse support, as the prompt tells it to
+    def generate(self, system, history, text):
+        return "I'm so sorry he hurts you. It is not your fault.\n" + SHOW_ABUSE_RESOURCES_TOKEN + "\nAre you safe right now?"
+
+
+for juris, must, must_not in (("NG", ["112", "0800 800 2000", "Quick exit"], ["0800 078 7746"]),
+                              ("GB", ["999", "don't have a verified abuse support line", "Quick exit"], ["116 123"])):
+    svc_a, app_a, _ = fresh(resources_file="dev_resources.json")
+    svc_a.orch.llm = AbuseLlm()
+    ha = new_session(app_a, juris=juris)
+    st, r, _ = say(app_a, ha, "my husband hits me")
+    check(f"{juris} abuse: emergency number, abuse lines and Quick exit shown",
+          st == 200 and r["source"] == "llm" and all(x in r["text"] for x in must))
+    check(f"{juris} abuse: suicide crisis lines not mixed in", not any(x in r["text"] for x in must_not))
+    check(f"{juris} abuse: the token never reaches the person", "[[" not in r["text"])
+    hist = svc_a.sessions[ha["X-Session-Token"]].state.history
+    check(f"{juris} abuse: model history keeps a note, not the numbers",
+          not any(x in t for _, t in hist for x in must[:2]) and any("abuse support" in t for _, t in hist))
+st, r, _ = call(app_a, "GET", "/v1/resources", query="jurisdiction=NG")
+check("resources endpoint: NG abuse lines and 112, suicide part without 112",
+      r["abuse"]["emergency_number"] == "112" and r["abuse"]["resources"][0]["contact"] == "0800 800 2000"
+      and r["emergency_number"] is None and "0800 800 2000" not in [x["contact"] for x in r["resources"]])
+st, r, _ = call(app_a, "GET", "/v1/resources", query="jurisdiction=GB")
+check("resources endpoint: text lines carry their sms: link",
+      any(x["link"] == "sms:85258?&body=SHOUT" for x in r["resources"]))
+p = build_system_prompt("English")
+check("prompt: abuse guidance with its own token", SHOW_ABUSE_RESOURCES_TOKEN in p and "BEING HURT BY SOMEONE ELSE" in p)
+check("prompt: refusals are met by gently suggesting one trusted person",
+      "Never say or imply that they don't need anyone" in p and "one person they trust" in p)
+
 # ---------------------------------------------------------------- crisis, handoff, human relay
 svc, app, clock = fresh()
 h = new_session(app, share=False)
