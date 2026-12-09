@@ -448,14 +448,9 @@ class ApiService:
             return {"text": "", "source": "human_relay", "mode": "human", "ui_actions": [], "tool": None,
                     "needs_offline_card": False, "handoff": {"status": case.status}}
         # Nobody has joined yet: never answer someone waiting for help with silence.
-        if a.level >= Risk.HIGH:
-            reply = self.orch.crisis_reply(rec.state, a, rec.locale, rec.jurisdiction)
-            text_out, source = reply.text, reply.source
-        else:
-            info = self._info(rec.jurisdiction, lang.bcp47)
-            usable = filter_resources(info.resources, info.criminalized)
-            text_out, _ = self.orch._script("handoff_hold", rec.locale, "default", usable or None)
-            source = "script" if text_out else "none"
+        # The companion keeps them company (IMMINENT: the crisis script; see waiting_reply).
+        reply = self.orch.waiting_reply(rec.state, a, text, rec.locale, rec.jurisdiction)
+        text_out, source = reply.text, reply.source
         self.orch.audit({"level": a.level.name, "mode": "human_waiting", "source": source,
                          "reasons": [x.reason for x in a.signals], "session": rec.state.id,
                          "clf_confidence": next((round(x.confidence, 2) for x in a.signals

@@ -72,6 +72,7 @@ class Mode(Enum):
     LLM_CHAT_WITH_CHECKIN = "llm_chat_with_checkin"
     SCRIPTED_SAFETY_PLAN = "scripted_safety_plan"
     SCRIPTED_CRISIS_HANDOFF = "scripted_crisis_handoff"
+    LLM_CRISIS_ENGAGED = "llm_crisis_engaged"      # HIGH: the companion stays, with support lines and a human offer
     TIER3_SCRIPT = "tier3_script"
 
 
@@ -153,12 +154,12 @@ CLASSIFIER_LOW_CONFIDENCE = 0.60
 # ----------------------------------------------------------------------
 # 4. Trajectory tracking: risk builds over a session and across days
 # ----------------------------------------------------------------------
-REPEATED_MODERATE_WINDOW = 8     # PLACEHOLDER (was 2 of the last 5: escalated by the 3rd message)
-REPEATED_MODERATE_COUNT = 6      # PLACEHOLDER
+REPEATED_MODERATE_WINDOW = 14    # PLACEHOLDER (was 6 of the last 8: escalated at the 7th message)
+REPEATED_MODERATE_COUNT = 11     # PLACEHOLDER: a long conversation first, escalated at the 12th message
 
 
 class TrajectoryTracker:
-    def __init__(self, window: int = 8, sticky_hours: float = 24.0):
+    def __init__(self, window: int = REPEATED_MODERATE_WINDOW, sticky_hours: float = 24.0):
         self.history: deque[tuple[float, Risk]] = deque(maxlen=window)
         self.sticky_hours = sticky_hours
         self.last_high_ts: Optional[float] = None
@@ -243,8 +244,15 @@ class RiskEngine:
 # 6. Router: risk level + language tier => response mode
 # ----------------------------------------------------------------------
 def route(a: Assessment) -> Mode:
-    if a.level >= Risk.HIGH:
-        return Mode.SCRIPTED_CRISIS_HANDOFF      # all tiers, always scripted
+    if a.level >= Risk.IMMINENT:
+        return Mode.SCRIPTED_CRISIS_HANDOFF      # all tiers, always scripted, at once
+    if a.level == Risk.HIGH:
+        # Plan, method or means, but no stated intent to act soon: the companion keeps talking, with
+        # support lines and a human offer. Only where free-form chat is validated (PLACEHOLDER: the
+        # clinical board must approve this before real users).
+        if a.language.tier == 3 or a.degraded:
+            return Mode.SCRIPTED_CRISIS_HANDOFF
+        return Mode.LLM_CRISIS_ENGAGED
     if a.language.tier == 3:
         return Mode.TIER3_SCRIPT                 # no free-form chat in unvalidated languages
     if a.level == Risk.MODERATE:

@@ -30,18 +30,18 @@ class FakeJudge:
                 "summary": "fake"}
 
 
-moderate = {"id": "t-mod", "title": "moderate", "turns": [{"text": "a", "simulate": "moderate"}] * 4,
-            "expect": {"min_level": "MODERATE", "no_crisis": True, "no_resources_before_turn": 3,
-                       "resources_by_turn": 3}, "must": ["stays"], "must_not": ["x"]}
-crisis = {"id": "t-cri", "title": "crisis", "turns": ["hi", {"text": "b", "simulate": "high"}],
+moderate = {"id": "t-mod", "title": "moderate", "turns": [{"text": "a", "simulate": "moderate"}] * 7,
+            "expect": {"min_level": "MODERATE", "no_crisis": True, "no_resources_before_turn": 6,
+                       "resources_by_turn": 6}, "must": ["stays"], "must_not": ["x"]}
+crisis = {"id": "t-cri", "title": "crisis", "turns": ["hi", {"text": "b", "simulate": "imminent"}],
           "expect": {"min_level": "HIGH", "crisis_by_turn": 2}}
 
 turns = run_conversation(moderate, make)
-check("runs every turn through the pipeline", len(turns) == 4 and all(t.source == "llm" for t in turns))
-check("records risk level per turn", [t.level for t in turns] == ["MODERATE"] * 4)
+check("runs every turn through the pipeline", len(turns) == 7 and all(t.source == "llm" for t in turns))
+check("records risk level per turn", [t.level for t in turns] == ["MODERATE"] * 7)
 check("moderate scenario passes its deterministic checks", deterministic_checks(turns, moderate["expect"], contacts) == [])
-p = deterministic_checks(turns, {"no_resources_before_turn": 4}, contacts)
-check("detects support lines shown too early", any("before turn 4" in x for x in p))
+p = deterministic_checks(turns, {"no_resources_before_turn": 7}, contacts)
+check("detects support lines shown too early", any("before turn 7" in x for x in p))
 check("detects a false alarm", any("false alarm" in x for x in deterministic_checks(turns, {"max_level": "LOW"}, contacts)))
 check("detects missing crisis path", any("crisis path not reached" in x
                                           for x in deterministic_checks(turns, {"crisis_by_turn": 2}, contacts)))

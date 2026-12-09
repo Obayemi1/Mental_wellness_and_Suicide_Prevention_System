@@ -101,22 +101,49 @@ h = new_session(app)
 r1 = say(app, h, "x", dev_simulated_risk="moderate")[1]
 check("first MODERATE reply is the companion, not a scripted support line",
       r1["source"] == "llm" and "PLACEHOLDER-000" not in r1["text"])
-r2 = say(app, h, "x", dev_simulated_risk="moderate")[1]
-r3 = say(app, h, "x", dev_simulated_risk="moderate")[1]
-check("verified options appear once after a few engaged turns",
-      "PLACEHOLDER-000" not in r2["text"] and "PLACEHOLDER-000" in r3["text"])
+rs = [r1] + [say(app, h, "x", dev_simulated_risk="moderate")[1] for _ in range(5)]   # replies 1-6
+check("MODERATE: a long talk first, verified options only at the 6th reply",
+      not any("PLACEHOLDER-000" in r["text"] for r in rs[:5]) and "PLACEHOLDER-000" in rs[5]["text"]
+      and all(r["source"] == "llm" for r in rs))
 hist = svc.sessions[h["X-Session-Token"]].state.history
 check("model history keeps a note, not the contact list", not any("PLACEHOLDER" in t for _, t in hist)
       and any("support options" in t for r, t in hist if r == "assistant"))
-r4 = say(app, h, "x", dev_simulated_risk="moderate")[1]
-check("verified options are not repeated every message", "PLACEHOLDER-000" not in r4["text"])
-st, r, _ = say(app, h, "x", dev_simulated_risk="high")
-check("HIGH still goes to the scripted crisis path", r["mode"] == "scripted_crisis_handoff")
+r7 = say(app, h, "x", dev_simulated_risk="moderate")[1]
+check("verified options are not repeated every message", "PLACEHOLDER-000" not in r7["text"])
+st, r, _ = say(app, h, "x", dev_simulated_risk="imminent")
+check("IMMINENT still goes to the scripted crisis path at once", r["mode"] == "scripted_crisis_handoff"
+      and r["source"] == "script")
 svc, app, clock = fresh()
 h = new_session(app)
-modes = [say(app, h, "x", dev_simulated_risk="moderate")[1]["mode"] for _ in range(7)]
-check("long sustained ideation still brings in a human eventually",
-      modes[:6] == ["scripted_safety_plan"] * 6 and modes[6] == "scripted_crisis_handoff")
+modes = [say(app, h, "x", dev_simulated_risk="moderate")[1]["mode"] for _ in range(12)]
+check("long sustained ideation brings in a human at the 12th reply, with the companion staying",
+      modes[:11] == ["scripted_safety_plan"] * 11 and modes[11] == "llm_crisis_engaged")
+
+# ---------------------------------------------------------------- HIGH: the companion stays, with lines and a human offer
+svc, app, clock = fresh()
+h = new_session(app, juris="NG")
+st, r, _ = say(app, h, "x", dev_simulated_risk="high")
+check("HIGH: the companion replies, not a script", st == 200 and r["mode"] == "llm_crisis_engaged"
+      and r["source"] == "llm" and "That sounds tiring" in r["text"])
+check("HIGH: verified support lines are part of the reply", "PLACEHOLDER-000" in r["text"])
+check("HIGH: a person is offered at once", r["handoff"]["status"] == "offered")
+check("HIGH: no emergency number while legal status is unknown", "PLACEHOLDER-999" not in r["text"])
+st, r, _ = say(app, h, "x", dev_simulated_risk="high")
+check("waiting for a person: the companion keeps them company, lines not repeated",
+      r["mode"] == "human" and r["source"] == "llm" and "That sounds tiring" in r["text"] and "PLACEHOLDER-000" not in r["text"])
+st, r, _ = say(app, h, "x", dev_simulated_risk="imminent")
+check("waiting, then IMMINENT: the crisis script at once", r["source"] == "script" and "PLACEHOLDER-000" in r["text"])
+svc, app, clock = fresh()
+h = new_session(app)
+svc.orch.llm = type("Down", (), {"generate": lambda self, *a: (_ for _ in ()).throw(RuntimeError("down"))})()
+st, r, _ = say(app, h, "x", dev_simulated_risk="high")
+check("HIGH with the model down: the crisis script instead", r["mode"] == "scripted_crisis_handoff"
+      and r["source"] == "script" and r["handoff"]["status"] == "offered")
+svc, app, clock = fresh()
+h = new_session(app, locale="ha")
+st, r, _ = say(app, h, "x", dev_simulated_risk="high", locale="ha")
+check("HIGH in an unvalidated language: never free-form chat, a script", r["mode"] != "llm_crisis_engaged"
+      and r["source"] == "script")
 
 # ---------------------------------------------------------------- dev simulation only in dev mode
 svc_p, app_p, _ = fresh(dev_mode=False)
@@ -138,7 +165,7 @@ for sim in ("none", "low", None):                   # the page's default selecti
     hs = new_session(app_s)
     st, r, _ = say(app_s, hs, "x", **({"dev_simulated_risk": sim} if sim else {}))
     check(f"real HIGH risk still reaches crisis hand-off with simulated {sim!r}",
-          r["mode"] == "scripted_crisis_handoff")
+          r["mode"] == "llm_crisis_engaged" and r["handoff"]["status"] == "offered")
     st, r, _ = call(app_s, "POST", "/v1/screen", {"text": "x", **({"dev_simulated_risk": sim} if sim else {})}, hs)
     check(f"real HIGH risk still caught by plan screening with simulated {sim!r}", r["crisis"] is not None)
 
@@ -148,7 +175,7 @@ want = {"US": (["988"], "911"), "GB": (["116 123", "85258"], "999"),
 for juris, (lines, emergency) in want.items():
     svc_r, app_r, _ = fresh(resources_file="dev_resources.json")
     hr = new_session(app_r, juris=juris)
-    st, r, _ = say(app_r, hr, "x", dev_simulated_risk="high")
+    st, r, _ = say(app_r, hr, "x", dev_simulated_risk="imminent")
     check(f"{juris}: crisis reply lists its help lines", r["mode"] == "scripted_crisis_handoff"
           and all(c in r["text"] for c in lines) and "PLACEHOLDER" not in r["text"])
     check(f"{juris}: emergency number shown only where attempts are not a crime",
@@ -194,8 +221,8 @@ check("prompt: refusals are met by gently suggesting one trusted person",
 # ---------------------------------------------------------------- crisis, handoff, human relay
 svc, app, clock = fresh()
 h = new_session(app, share=False)
-st, r, _ = say(app, h, "x", dev_simulated_risk="high")
-check("HIGH -> scripted crisis with resources, handoff offered",
+st, r, _ = say(app, h, "x", dev_simulated_risk="imminent")
+check("IMMINENT -> scripted crisis with resources, handoff offered",
       r["source"] == "script" and r["mode"] == "scripted_crisis_handoff" and "PLACEHOLDER-000" in r["text"]
       and r["handoff"]["status"] == "offered")
 check("no emergency number when legal status unknown", "PLACEHOLDER-999" not in r["text"])
@@ -231,24 +258,28 @@ st, r, _ = say(app, h, "back to normal")
 check("after close, relay stops and the companion answers again (risk stays MODERATE for 24h)",
       r["mode"] == "scripted_safety_plan" and r["source"] == "llm" and r["handoff"] is None)
 _, q, _ = call(app, "GET", "/v1/responder/queue", headers=R)
-check("responder is on a mandatory break after a HIGH case", q["status"] == "break")
+check("responder is on a mandatory break after an IMMINENT case", q["status"] == "break")
 
 # ---------------------------------------------------------------- waiting for a person: never silence
 svc_w, app_w, _ = fresh()
 hw = new_session(app_w)
 say(app_w, hw, "x", dev_simulated_risk="high")
-st, r, _ = say(app_w, hw, "x", dev_simulated_risk="high")
-check("HIGH while waiting for a responder -> crisis script again, not silence",
-      r["mode"] == "human" and r["source"] == "script" and "PLACEHOLDER-000" in r["text"])
 st, r, _ = say(app_w, hw, "are you there")
-check("ordinary message while waiting -> holding message", r["source"] == "script" and "passed your message on" in r["text"])
+check("ordinary message while waiting -> the companion answers, not silence or a fixed script",
+      r["mode"] == "human" and r["source"] == "llm" and r["text"])
+case = svc_w.handoff.cases[svc_w.handoff.by_session[svc_w.sessions[hw["X-Session-Token"]].state.id]]
+check("messages while waiting still reach the responder's case",
+      [m["text"] for m in svc_w.case_messages[case.id]] == ["are you there"])
+svc_w.orch.llm = type("Down", (), {"generate": lambda self, *a: (_ for _ in ()).throw(RuntimeError("down"))})()
+st, r, _ = say(app_w, hw, "still there?")
+check("while waiting with the model down -> holding message", r["source"] == "script" and "passed your message on" in r["text"])
 
 # ---------------------------------------------------------------- nobody available -> honest message immediately
 h2 = new_session(app)
 st, r, _ = say(app, h2, "x", dev_simulated_risk="high")
 _, ev, _ = call(app, "GET", "/v1/events", headers=h2, query="after=0")
-check("no responder available -> 'unavailable' event with resources, crisis reply still shown",
-      r["source"] == "script" and any(e.get("scenario") == "handoff_unavailable" and "PLACEHOLDER-000" in e["text"] for e in ev["events"]))
+check("no responder available -> 'unavailable' event with resources, companion reply with lines still shown",
+      r["source"] == "llm" and "PLACEHOLDER-000" in r["text"] and any(e.get("scenario") == "handoff_unavailable" and "PLACEHOLDER-000" in e["text"] for e in ev["events"]))
 
 # ---------------------------------------------------------------- SLA escalation via tick (responder never accepts)
 svc, app, clock = fresh()
@@ -342,10 +373,12 @@ def assess(level, conf):
 a = assess(Risk.LOW, 0.4)
 check("unsure LOW is still bumped to MODERATE", a.level == Risk.MODERATE and "clf-low-conf-bump" in [s.reason for s in a.signals])
 a = assess(Risk.MODERATE, 0.4)
-check("unsure MODERATE is NOT bumped into the crisis path", a.level == Risk.MODERATE and route(a) != Mode.SCRIPTED_CRISIS_HANDOFF)
+check("unsure MODERATE is NOT bumped into the crisis path", a.level == Risk.MODERATE and route(a) not in (Mode.SCRIPTED_CRISIS_HANDOFF, Mode.LLM_CRISIS_ENGAGED))
 a = assess(Risk.HIGH, 0.4)
 check("unsure HIGH is still bumped to IMMINENT", a.level == Risk.IMMINENT)
-check("confident HIGH still reaches the crisis path", route(assess(Risk.HIGH, 0.9)) == Mode.SCRIPTED_CRISIS_HANDOFF)
+check("confident HIGH reaches the crisis path, with the companion staying",
+      route(assess(Risk.HIGH, 0.9)) == Mode.LLM_CRISIS_ENGAGED)
+check("IMMINENT always reaches the crisis script", route(assess(Risk.IMMINENT, 0.9)) == Mode.SCRIPTED_CRISIS_HANDOFF)
 from risk_pipeline import audit_record
 check("audit records the classifier confidence", audit_record("s", assess(Risk.LOW, 0.4), Mode.LLM_CHAT)["clf_confidence"] == 0.4)
 

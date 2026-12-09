@@ -88,7 +88,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <label id="speakRow" hidden><input type="checkbox" id="speakReplies" checked> Read replies aloud when I talk</label>
     <label><button id="wipe">Delete everything on this device and end my session</button></label>
     <label id="devRisk" hidden>Dev only: simulated risk level for the next message
-      <select id="risk"><option value="none">None</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option></select>
+      <select id="risk"><option value="none">None</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select>
     </label>
   </details>
 </section>
@@ -198,7 +198,8 @@ const ACT = {
 function showReply(r) {
   if (r.handoff) setStatus(r.handoff.status);
   if (r.source === "human_relay") return;
-  if (r.mode === "scripted_crisis_handoff" && P.status === "active") { P.status = "paused"; savePlan(); }
+  const crisis = r.mode === "scripted_crisis_handoff" || r.mode === "llm_crisis_engaged";
+  if (crisis && P.status === "active") { P.status = "paused"; savePlan(); }
   if (r.resources) rememberContacts(r.resources);
   const html = (r.text ? linkContacts(paras(r.text)) : "") + (r.resources ? resCard(r.resources.resources) : "");
   if (!html) return;
@@ -209,7 +210,7 @@ function showReply(r) {
     p.onclick = () => speak(r.text, true); d.appendChild(p);
   }
   const acts = [...(r.ui_actions || [])];
-  if (r.mode === "scripted_crisis_handoff" && P.status === "paused") acts.push("plan_resume");
+  if (crisis && P.status === "paused" && !acts.includes("plan_resume")) acts.push("plan_resume");
   if (acts.length) {
     const a = document.createElement("div"); a.className = "actions";
     acts.forEach(k => { const spec = ACT[k]; if (!spec) return;

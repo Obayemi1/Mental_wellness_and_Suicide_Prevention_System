@@ -29,7 +29,7 @@ from safety_plan import PlanFlow
 
 
 # PLACEHOLDER (clinical board): engaged MODERATE replies before verified options are added
-MODERATE_TURNS_BEFORE_RESOURCES = 3
+MODERATE_TURNS_BEFORE_RESOURCES = 6    # PLACEHOLDER: talk first; lines appear at the 6th reply
 RESOURCES_SHOWN_NOTE = "(The app showed the person verified support options here.)"
 ABUSE_SHOWN_NOTE = "(The app showed the person abuse support options, the emergency number if any, and the Quick exit button here.)"
 
@@ -84,6 +84,11 @@ class Reply:
 
 
 # ------------------------------------------------------------- risk context
+def lines_shown_recently(history: list[tuple[str, str]], turns: int = 6) -> bool:
+    """True if verified support lines were shown in the last few assistant turns."""
+    return any(RESOURCES_SHOWN_NOTE in t for role, t in history[-turns:] if role == "assistant")
+
+
 def risk_context(history: list[tuple[str, str]], turns: int = 6) -> list[str]:
     """Recent turns from BOTH sides, labeled. The classifier needs the companion's questions to
     read short answers ("maybe my cousin") correctly; without them it is unsure and bumps up."""
@@ -145,6 +150,25 @@ class ChatOrchestrator:
         self.audit(rec)
         return reply
 
+    def waiting_reply(self, s: SessionState, a: Assessment, text: str, locale: str,
+                      jurisdiction: Optional[str]) -> Reply:
+        """While a person has been asked to join but has not yet: the companion keeps them company
+        (support lines included now and then). IMMINENT, unvalidated languages, or a model or guard
+        failure get the scripts as before: the crisis script at HIGH+, otherwise 'handoff_hold'."""
+        info = self.directory.lookup(jurisdiction, a.language.bcp47)
+        usable = filter_resources(info.resources, info.criminalized)
+        if a.level < Risk.IMMINENT and a.language.tier != 3 and not a.degraded:
+            s.history.append(("user", text))
+            reply = self._llm(s, a, Mode.LLM_CRISIS_ENGAGED, text, locale, info, usable, "waiting")
+            if reply.source == "llm":
+                s.history.append(("assistant", reply.history_text if reply.history_text is not None else reply.text))
+                return reply
+            s.history.pop()
+        if a.level >= Risk.HIGH:
+            return self.crisis_reply(s, a, locale, jurisdiction)
+        out, _ = self._script("handoff_hold", locale, "default", usable or None)
+        return Reply(out, "script" if out else "none", Mode.SCRIPTED_CRISIS_HANDOFF, a.level)
+
     def crisis_reply(self, s: SessionState, a: Assessment, locale: str, jurisdiction: Optional[str]) -> Reply:
         """The scripted crisis message, for use while a human case is already open (the case is
         deduplicated, so this never opens a second one)."""
@@ -156,7 +180,7 @@ class ChatOrchestrator:
     def _dispatch(self, s, a: Assessment, mode: Mode, text, locale, info, usable, command=None) -> Reply:
         level = a.level
 
-        # ---- HIGH / IMMINENT: always scripted + human handoff
+        # ---- IMMINENT (and HIGH where free-form chat is not validated): scripted + human handoff
         if mode == Mode.SCRIPTED_CRISIS_HANDOFF:
             if s.plan and s.plan.status == "active":
                 s.plan.pause()              # resumes only if the user chooses (plan_resume)
@@ -174,6 +198,24 @@ class ChatOrchestrator:
             return Reply(out, "script" if out else "none", mode, level,
                          handoff_actions=actions, needs_offline_card=not ok,
                          ui_actions=["plan_resume"] if paused else [])
+
+        # ---- HIGH: the companion keeps talking. Support lines are woven into its reply and a human
+        #      is offered (the case opens now). If the model or a guard fails: the crisis script.
+        if mode == Mode.LLM_CRISIS_ENGAGED:
+            if s.plan and s.plan.status == "active":
+                s.plan.pause()
+            actions = []
+            if self.handoff:
+                _, actions = self.handoff.open_case(
+                    s.id, level, a.language.bcp47 or "und", s.jurisdiction, [x.reason for x in a.signals],
+                    s.consent_share_transcript)
+            reply = self._llm(s, a, mode, text, locale, info, usable, "high_engaged")
+            if reply.source != "llm":
+                reply = self._dispatch(s, a, Mode.SCRIPTED_CRISIS_HANDOFF, text, locale, info, usable)
+            reply.handoff_actions = actions + reply.handoff_actions
+            if s.plan and s.plan.status == "paused" and "plan_resume" not in reply.ui_actions:
+                reply.ui_actions = reply.ui_actions + ["plan_resume"]
+            return reply
 
         # ---- Tier 3: honest gap message, no free-form chat
         if mode == Mode.TIER3_SCRIPT:
@@ -208,7 +250,8 @@ class ChatOrchestrator:
         a = self.engine.assess(text, ctx, lang, s.tracker)
         mode = route(a)
         self.audit({**audit_record(s.id, a, mode), "source": "screen"})
-        if mode == Mode.SCRIPTED_CRISIS_HANDOFF:
+        if mode in (Mode.SCRIPTED_CRISIS_HANDOFF, Mode.LLM_CRISIS_ENGAGED):   # plan entries: no chat, the script
+            mode = Mode.SCRIPTED_CRISIS_HANDOFF
             info = self.directory.lookup(jurisdiction, lang.bcp47)
             usable = filter_resources(info.resources, info.criminalized)
             return {"allowed": False, "crisis": self._dispatch(s, a, mode, text, locale, info, usable)}
@@ -247,6 +290,15 @@ class ChatOrchestrator:
             return self._fallback(mode, a.level, locale, "llm-error")
 
         body, tool = extract_tool(raw)
+        # HIGH, or waiting for a person: verified lines are part of the reply unless they were shown
+        # in the last few turns (not repeated every message).
+        if (mode_key in ("high_engaged", "waiting") and usable and SHOW_RESOURCES_TOKEN not in body
+                and not lines_shown_recently(s.history)):
+            try:
+                intro = self.scripts.fragments_for(locale).get("resources_intro", "")
+            except NoApprovedScript:
+                intro = ""
+            body += "\n\n" + (intro + "\n" if intro else "") + SHOW_RESOURCES_TOKEN
         # MODERATE: the companion listens first. If verified options have not appeared after a few
         # engaged turns, they are added once (deterministic, not left to the model alone).
         if mode_key == "moderate_engaged":

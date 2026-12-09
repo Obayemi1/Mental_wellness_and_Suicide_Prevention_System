@@ -144,7 +144,8 @@ def session_from_dict(d: dict, make_plan):
     from chat_orchestrator import SessionState
     from risk_pipeline import Risk, TrajectoryTracker
     sd, td = d["state"], d["state"]["tracker"]
-    tracker = TrajectoryTracker(window=td["window"] or 8, sticky_hours=td["sticky_hours"])
+    tracker = TrajectoryTracker(window=max(td["window"] or 0, TrajectoryTracker().history.maxlen),   # never shrink below today's window
+                                sticky_hours=td["sticky_hours"])
     tracker.history.extend((t, Risk(l)) for t, l in td["history"])
     tracker.last_high_ts = td["last_high_ts"]
     plan = None
