@@ -406,9 +406,9 @@ scripts:
     locale: en
     status: draft
     reviewed_by: []
-    required_slots: []
+    required_slots: [comfort]         # {comfort}: a comfort_line, picked at random
     text: |
-      Hi, I'm really glad you reached out. If you've been feeling low, worn out, or just not like yourself lately, you're not alone, and you don't need the right words to start.
+      Hi, I'm really glad you reached out. {comfort}
 
       Can you tell me a little about how things have been for you recently?
 
@@ -421,11 +421,72 @@ scripts:
     locale: en
     status: draft
     reviewed_by: []
-    required_slots: [companion_name]
+    required_slots: [companion_name, comfort]
     text: |
-      Hi, I'm {companion_name}, an AI companion, and I'm really glad you reached out. If you've been feeling low, worn out, or just not like yourself lately, you're not alone, and you don't need the right words to start.
+      Hi, I'm {companion_name}, an AI companion, and I'm really glad you reached out. {comfort}
 
       Can you tell me a little about how things have been for you recently?
+
+  # ---------------- COMFORT LINES (clinical review required) ----------------
+  # One is picked at random for the welcome screen and another for the companion's first
+  # message, so returning visitors are not greeted by the same words every time. Each line
+  # must stand on its own, make no promises, and fit both places.
+  - id: comfort_line.1.en
+    scenario: comfort_line
+    variant: "1"
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: "If you've been feeling low, worn out, or just not like yourself lately, you're not alone, and you don't need the right words to start."
+  - id: comfort_line.2.en
+    scenario: comfort_line
+    variant: "2"
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: "Whatever brought you here today, you don't have to carry it on your own right now. There's no rush, and no wrong place to begin."
+  - id: comfort_line.3.en
+    scenario: comfort_line
+    variant: "3"
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: "Reaching out takes something, even when it's quiet. You can share as much or as little as feels okay."
+  - id: comfort_line.4.en
+    scenario: comfort_line
+    variant: "4"
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: "Hard days can make everything feel heavier. You're welcome here just as you are: tired, unsure, or somewhere in between."
+  - id: comfort_line.5.en
+    scenario: comfort_line
+    variant: "5"
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: "You don't need a reason that sounds big enough. If something is weighing on you, it matters here."
+  - id: comfort_line.6.en
+    scenario: comfort_line
+    variant: "6"
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: "Taking a moment for yourself is a kind thing to do. We can go at whatever pace feels right for you."
+  - id: comfort_line.7.en
+    scenario: comfort_line
+    variant: "7"
+    locale: en
+    status: draft
+    reviewed_by: []
+    required_slots: []
+    text: "Some days are simply hard, and it's okay to say so. You'll be listened to here, without judgement."
 
   # ---------------- CONSENT (legal review required) ----------------
   - id: consent_limits.default.en

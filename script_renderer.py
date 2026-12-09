@@ -15,6 +15,7 @@ Guarantees:
 """
 from __future__ import annotations
 
+import random
 import re
 from dataclasses import dataclass
 from typing import Optional
@@ -87,6 +88,7 @@ class ScriptLibrary:
     def __init__(self, path: str, mode: str = "production"):
         assert mode in ("production", "dev")
         self.mode = mode
+        self.choose = random.choice          # tests replace this to get repeatable lines
         raw = yaml.safe_load(open(path, encoding="utf-8"))
         self.fragments = raw["fragments"]
         self.scripts = [Script(**s) for s in raw["scripts"]]
@@ -106,6 +108,17 @@ class ScriptLibrary:
                 if (s.scenario, s.variant, s.locale) == (scenario, variant, loc) and self._eligible(s):
                     return s
         raise NoApprovedScript(f"{scenario}/{variant}/{locale}")
+
+    def pick(self, scenario: str, locale: str) -> Optional[str]:
+        """The text of one eligible script of this scenario, any variant, chosen at random (exact
+        locale first, then the base language), or None. Used for lines that may vary per visit."""
+        base = locale.split("-")[0]
+        for loc in (locale, base):
+            texts = [s.text.strip() for s in self.scripts
+                     if s.scenario == scenario and s.locale == loc and self._eligible(s)]
+            if texts:
+                return self.choose(texts)
+        return None
 
     def fragments_for(self, locale: str) -> dict:
         fr = self.fragments.get(locale) or self.fragments.get(locale.split("-")[0])

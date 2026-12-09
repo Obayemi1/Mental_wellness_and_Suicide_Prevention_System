@@ -299,14 +299,15 @@ class ApiService:
         """The companion's first message, or None if no approved script. With a name, the
         'named' variant introduces the companion by it; if that variant isn't approved for this
         locale, the default one is used."""
+        comfort = lambda t: t.replace("{comfort}", self.scripts.pick("comfort_line", locale) or "").strip()
         if name:
             try:
                 s = self.scripts.get("chat_opening", locale, "named")
-                return s.text.replace("{companion_name}", name).strip()
+                return comfort(s.text.replace("{companion_name}", name))
             except NoApprovedScript:
                 pass
         try:
-            return self.scripts.get("chat_opening", locale).text.strip()
+            return comfort(self.scripts.get("chat_opening", locale).text)
         except NoApprovedScript:
             return None
 
@@ -533,7 +534,8 @@ class ApiService:
     def consent_text(self, locale: str) -> dict:
         locale = self._locale(locale, "en")
         try:
-            return {"locale": locale, "text": self.scripts.get("consent_limits", locale).text.strip()}
+            return {"locale": locale, "text": self.scripts.get("consent_limits", locale).text.strip(),
+                    "comfort": self.scripts.pick("comfort_line", locale)}   # varies per visit; may be None
         except NoApprovedScript:
             raise ApiError(404, "no_approved_consent_text")
 

@@ -112,6 +112,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <dialog id="consent">
   <h2 style="margin-top:0">Welcome</h2>
+  <p id="comfort" style="margin:0 0 12px" hidden></p>
   <label class="who" for="lang0">Language</label>
   <select id="lang0" style="width:100%;margin-bottom:10px"></select>
   <div id="consentText"></div>
@@ -662,10 +663,11 @@ function show(which) {
   if (which === "plan") renderPlan();
 }
 async function openConsent() {
-  $("#agree").disabled = true; $("#consentErr").hidden = true; $("#consentText").innerHTML = "";
+  $("#agree").disabled = true; $("#consentErr").hidden = true; $("#consentText").innerHTML = ""; $("#comfort").hidden = true;
   try {
     const r = await fetch("/v1/consent-text?locale=" + LOCALE); const j = await r.json(); if (!r.ok) throw 0;
     $("#consentText").innerHTML = paras(j.text); $("#agree").disabled = false;
+    $("#comfort").textContent = j.comfort || ""; $("#comfort").hidden = !j.comfort;
   } catch (e) { $("#consentText").innerHTML = "<p>This language isn’t available yet. Please choose another language to continue.</p>"; }
   if (!$("#consent").open) $("#consent").showModal();
 }
@@ -709,7 +711,7 @@ $("#helpClose").onclick = () => $("#help").close();
 // one (a blank page looks suspicious). The encrypted plan is kept unless the person chose otherwise.
 const EXIT_URL = "https://www.bbc.com/weather";   // no bot checks (Google can show a captcha page)
 $("#exit").onclick = () => {
-  stopVoice();
+  stopVoice(); stopPoll();
   const t = TOKEN; TOKEN = null;
   if (t) try { fetch("/v1/session", {method: "DELETE", keepalive: true, body: "{}",
                                      headers: {"Content-Type": "application/json", "X-Session-Token": t}}); } catch (e) {}

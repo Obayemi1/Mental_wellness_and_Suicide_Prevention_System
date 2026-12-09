@@ -36,6 +36,7 @@ class Clock:
 def fresh(**kw):
     clock = Clock()
     svc = build_dev_service(clock, **kw)
+    svc.scripts.choose = lambda xs: xs[0]       # repeatable comfort lines (variety is tested below)
     return svc, make_app(svc, ["http://localhost:3000"]), clock
 
 
@@ -60,8 +61,9 @@ check("consent text served (dev scripts)", st == 200 and "AI" in r["text"])
 st, r, hd = call(app, "POST", "/v1/sessions", {"consent": {"accepted": False}})
 check("consent is required to start a session", st == 400 and r["error"]["code"] == "consent_required")
 st, r, _ = call(app, "POST", "/v1/sessions", {"consent": {"accepted": True, "version": "v0"}, "locale": "en"})
-OPENING = svc.scripts.get("chat_opening", "en").text.strip()
-check("new session returns the opening message", st == 200 and r["opening"] == OPENING and "?" in OPENING)
+OPENING = svc._opening("en", None)
+check("new session returns the opening message", st == 200 and r["opening"] == OPENING and "?" in OPENING
+      and OPENING.startswith("Hi, I'm really glad you reached out. ") and "{" not in OPENING)
 check("opening is the first turn of the chat history",
       svc.sessions[r["token"]].state.history == [("assistant", OPENING)])
 st, r, _ = call(app, "POST", "/v1/sessions", {"consent": {"accepted": True, "version": "v0"}, "locale": "en",
@@ -74,6 +76,14 @@ st, r, _ = call(app, "POST", "/v1/sessions", {"consent": {"accepted": True, "ver
                                               "companion_name": "Dr Smith"})
 check("unusable name falls back to the default opening", st == 200 and r["opening"] == OPENING
       and svc.sessions[r["token"]].state.companion_name is None)
+varied = build_dev_service(Clock())                 # real random choice, as for visitors
+openings = {varied._opening("en", None) for _ in range(60)}
+comforts = {varied.consent_text("en")["comfort"] for _ in range(60)}
+check("the opening's comforting words vary between visits", len(openings) >= 4
+      and all(o.startswith("Hi, I'm really glad you reached out. ") and o.rstrip().endswith("recently?") for o in openings))
+check("the welcome screen shows a comforting line that varies", len(comforts) >= 4 and None not in comforts)
+check("a comforting line still appears when the person names the companion",
+      varied._opening("en", "Amara").split("reached out. ")[1].split("\n")[0] in comforts)
 h = new_session(app)
 check("bad locale rejected", call(app, "POST", "/v1/messages", {"text": "x", "locale": "en us!"}, h)[0] == 400)
 check("empty text rejected", say(app, h, "   ")[0] == 400)
